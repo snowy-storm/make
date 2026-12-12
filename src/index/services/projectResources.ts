@@ -91,6 +91,8 @@ export interface ProjectListItem {
     createdAt?: string;
     updatedAt?: string;
     runtimeStatus?: ProjectRuntimeStatus;
+    systemKind?: 'import-pool';
+    deletable?: boolean;
 }
 
 export interface ProjectListPayload {
@@ -262,6 +264,8 @@ export function normalizeProjectsPayload(payload: unknown): ProjectListPayload {
                     createdAt: pickString(item.createdAt) || undefined,
                     updatedAt: pickString(item.updatedAt) || undefined,
                     runtimeStatus: normalizeProjectRuntimeStatusPayload(item.runtimeStatus, id),
+                    ...(item.systemKind === 'import-pool' ? { systemKind: 'import-pool' as const } : {}),
+                    ...(typeof item.deletable === 'boolean' ? { deletable: item.deletable } : {}),
                 };
             })
             .filter((project): project is ProjectListItem => Boolean(project))

@@ -10,6 +10,7 @@ import { useOpenCodeBridgeSync } from '../hooks/useOpenCodeBridgeSync';
 import { resolveOpenCodeCanvasAnnotationContext, resolveOpenCodeCurrentFilePath } from '../hooks/openCodeBridgeContext';
 import type { CanvasElementContextInfo } from '../components/content/canvas-embeds/AnnotationOverlay';
 import IndexPageLayout from '../components/app/IndexPageLayout';
+import { ImportPoolAssignDialog } from '../components/dialogs/ImportPoolAssignDialog';
 import type { SettingsDialogAIContext, SettingsDialogInitialTab } from '../components/SettingsDialog';
 import type {
     ResourceSection,
@@ -2602,6 +2603,7 @@ export default function IndexPage({
             setSearchText: workspace.setSearchText,
             switchProject: switchProjectWithReturnTarget,
             deleteProject: workspace.deleteProject,
+            startProjectDevServer: workspace.startProjectDevServer,
             stopProjectDevServer: workspace.stopProjectDevServer,
             addProjectFromLocalPath: workspace.addProjectFromLocalPath,
             createBlankMakeProject: workspace.createBlankMakeProject,
@@ -3037,6 +3039,16 @@ export default function IndexPage({
                 }}
                 dialogsProps={dialogsProps}
                 mobileProps={mobileProps}
+            />
+            <ImportPoolAssignDialog
+                projects={(workspace.projects || []).map((project) => ({
+                    id: project.id,
+                    name: project.name || project.id,
+                }))}
+                onAssigned={() => {
+                    void workspace.loadProjects();
+                    void workspace.reloadSidebarAssets();
+                }}
             />
         </>
     );

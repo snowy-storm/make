@@ -470,6 +470,10 @@ export function useWorkspaceNavigationController({ messageApi }: UseWorkspaceNav
         if (!normalizedProjectId) {
             return;
         }
+        const target = projects.find((project) => project.id === normalizedProjectId);
+        if (target?.systemKind === 'import-pool' || target?.deletable === false) {
+            throw new Error('导入池为系统项目，不能删除');
+        }
         const wasActiveProject = normalizedProjectId === activeProjectId;
         const response = await fetch(`/api/projects/${encodeURIComponent(normalizedProjectId)}`, {
             method: 'DELETE',
@@ -499,7 +503,20 @@ export function useWorkspaceNavigationController({ messageApi }: UseWorkspaceNav
                 setLoading(false);
             }
         }
-    }, [activeProjectId, loadProjectResourcesFor, loadProjects, probeProjectRuntimeStatus, resetProjectScopedState]);
+    }, [activeProjectId, loadProjectResourcesFor, loadProjects, probeProjectRuntimeStatus, projects, resetProjectScopedState]);
+
+    const startProjectDevServer = useCallback(async (projectId: string) => {
+        const normalizedProjectId = projectId.trim();
+        if (!normalizedProjectId) {
+            return;
+        }
+        const payload = await ensureProjectDevServer(normalizedProjectId);
+        await loadProjects();
+        if (normalizedProjectId === activeProjectId) {
+            await probeProjectRuntimeStatus(normalizedProjectId);
+        }
+        return payload;
+    }, [activeProjectId, ensureProjectDevServer, loadProjects, probeProjectRuntimeStatus]);
 
     const stopProjectDevServer = useCallback(async (projectId: string) => {
         const normalizedProjectId = projectId.trim();
@@ -513,7 +530,7 @@ export function useWorkspaceNavigationController({ messageApi }: UseWorkspaceNav
         });
         const payload = await response.json().catch(() => null);
         if (!response.ok) {
-            throw new Error(formatMakeClientProjectError(payload, '终止客户端失败'));
+            throw new Error(formatMakeClientProjectError(payload, '关闭客户端失败'));
         }
         await loadProjects();
         if (normalizedProjectId === activeProjectId) {
@@ -549,6 +566,7 @@ export function useWorkspaceNavigationController({ messageApi }: UseWorkspaceNav
         parentRoot: string;
         folderName: string;
         projectName?: string;
+        aiStrategyTemplateId?: string;
     }) => {
         const response = await fetch('/api/projects/make/create', {
             method: 'POST',
@@ -884,6 +902,7 @@ export function useWorkspaceNavigationController({ messageApi }: UseWorkspaceNav
         loadProjects,
         loadProjectResources,
         startActiveProjectServer,
+        startProjectDevServer,
         stopProjectDevServer,
         switchProject,
         deleteProject,

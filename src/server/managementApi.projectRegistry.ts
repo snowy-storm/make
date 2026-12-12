@@ -20,6 +20,7 @@ import { getMakeClientDevStatus } from './makeClientProject.ts';
 import { handleProjectFolderBrowserApi } from './managementApi.folderBrowser.ts';
 import { handleMakeClientProjectApi } from './managementApi.makeClient.ts';
 import type { ManagementApiOptions } from './managementApi.ts';
+import { isImportPoolProjectId } from './importPool.ts';
 import { PROTOTYPE_PLACEHOLDER_GUIDE } from './prototypePlaceholderGuide.ts';
 import { scanResourceFiles, type ResourceFileOpenMode } from './resourceFiles.ts';
 
@@ -955,6 +956,13 @@ export function handleProjectRegistryApi(
   }
 
   if (!rest && req.method === 'DELETE') {
+    if (isImportPoolProjectId(projectId)) {
+      sendJson(res, {
+        error: '导入池为系统项目，不能删除',
+        code: 'IMPORT_POOL_NOT_DELETABLE',
+      }, { status: 403 });
+      return true;
+    }
     registry.removeProject(projectId);
     sendJson(res, { success: true });
     return true;

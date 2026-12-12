@@ -35,8 +35,10 @@ import {
     Loader2,
     PanelsTopLeft,
     Square,
+    Play,
     RefreshCw,
     MessageSquare,
+    SlidersHorizontal,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -71,6 +73,7 @@ import type { RuntimeAgentAvailability } from '../../../common/agent';
 import type { AcpProvider } from '@/common/assistant-context/types';
 import type { ThemeResourceItem } from '../../domains/resources/resource.types';
 import OpenInDropdown from './OpenInDropdown';
+import { AiStrategyTemplatesDialog } from '../dialogs/AiStrategyTemplatesDialog';
 import type { ProjectListItem, ResourceWriteCapabilities } from '../../services/projectResources';
 import { getPrototypeLocalBasePath, hasExplicitLocalPath } from '../../utils/localPath';
 import { ASSISTANT_CONTEXT_DRAG_MIME, buildAssistantContextDragPayload } from '../../domains/assistant/assistantContextDrag';
@@ -100,6 +103,7 @@ interface ContentPanelProps {
     onTitleChange: (title: string) => void | Promise<void>;
     onProjectSwitch: (projectId: string) => void | Promise<void>;
     onProjectDelete: (projectId: string) => void | Promise<void>;
+    onProjectStart: (projectId: string) => void | Promise<void>;
     onProjectStop: (projectId: string) => void | Promise<void>;
     onAddProject: (root: string) => boolean | void | Promise<boolean | void>;
     onCreateBlankMakeProject: (params: {
@@ -1037,6 +1041,7 @@ interface ProjectSetupDialogProps {
         parentRoot: string;
         folderName: string;
         projectName?: string;
+        aiStrategyTemplateId?: string;
     }) => Promise<unknown>;
     onCloneProject: (params: {
         parentRoot: string;
@@ -1077,6 +1082,8 @@ function ProjectSetupDialog({
     const [projectName, setProjectName] = useState(DEFAULT_MAKE_CLIENT_PROJECT_NAME);
     const [folderName, setFolderName] = useState('make-project');
     const [gitUrl, setGitUrl] = useState('');
+    const [aiStrategyTemplateId, setAiStrategyTemplateId] = useState('');
+    const [aiStrategyTemplates, setAiStrategyTemplates] = useState<Array<{ id: string; name: string }>>([]);
     const [manualFolderName, setManualFolderName] = useState(false);
     const [folderBrowserOpen, setFolderBrowserOpen] = useState(false);
     const [folderBrowserPurpose, setFolderBrowserPurpose] = useState<'existing' | 'parent'>('existing');
@@ -1133,6 +1140,20 @@ function ProjectSetupDialog({
         if (open) {
             allowCloseRef.current = false;
             setSetupMode(forceBlankProjectCreation ? 'blank' : initialMode);
+            void fetch('/api/ai-strategy-templates')
+                .then(async (response) => {
+                    const payload = await response.json().catch(() => null);
+                    if (!response.ok) return;
+                    const templates = Array.isArray(payload?.templates)
+                        ? payload.templates
+                            .filter((item: any) => item && typeof item.id === 'string' && typeof item.name === 'string')
+                            .map((item: any) => ({ id: item.id as string, name: item.name as string }))
+                        : [];
+                    setAiStrategyTemplates(templates);
+                })
+                .catch(() => {
+                    setAiStrategyTemplates([]);
+                });
             return;
         }
         setSetupMode('menu');
@@ -1141,6 +1162,7 @@ function ProjectSetupDialog({
         setFailedMessage('');
         setFailedDiagnostic('');
         setFolderBrowserOpen(false);
+        setAiStrategyTemplateId('');
     }, [forceBlankProjectCreation, initialMode, open]);
 
     useEffect(() => {
@@ -1236,6 +1258,7 @@ function ProjectSetupDialog({
                 parentRoot: normalizedParent,
                 folderName: normalizedFolder,
                 projectName: normalizedProjectName,
+                ...(aiStrategyTemplateId.trim() ? { aiStrategyTemplateId: aiStrategyTemplateId.trim() } : {}),
             });
             allowCloseRef.current = true;
             onSetupComplete();
@@ -1617,6 +1640,25 @@ function ProjectSetupDialog({
                                     />
                                 </div>
                             ) : null}
+                            {setupMode === 'blank' ? (
+                                <div className="space-y-2">
+                                    <Label htmlFor="make-project-ai-template" className="text-[12px]">AI 策略模板（可选）</Label>
+                                    <select
+                                        id="make-project-ai-template"
+                                        value={aiStrategyTemplateId}
+                                        onChange={(event) => setAiStrategyTemplateId(event.target.value)}
+                                        disabled={busy}
+                                        className="h-8 w-full rounded-md border border-input bg-background px-2 text-[12px]"
+                                    >
+                                        <option value="">不使用模板（沿用全局 AI 配置）</option>
+                                        {aiStrategyTemplates.map((template) => (
+                                            <option key={template.id} value={template.id}>
+                                                {template.name}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            ) : null}
                             {pendingCreate ? (
                                 <div className="rounded-md border border-border/70 bg-muted/30 p-3">
                                     <div className="flex items-start gap-2 text-[12px]">
@@ -1657,7 +1699,7 @@ function ProjectSetupDialog({
                                     disabled={busy || !parentRoot.trim() || !folderName.trim() || (setupMode === 'clone' && !gitUrl.trim())}
                                 >
                                     {creatingBlankProject || cloningProject || copyingProject ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : setupMode === 'clone' ? <GitBranch className="h-3.5 w-3.5" /> : setupMode === 'copy' ? <Copy className="h-3.5 w-3.5" /> : <FolderPlus className="h-3.5 w-3.5" />}
-                                    {setupMode === 'clone' ? '克隆并启动' : setupMode === 'copy' ? '复制并启动' : '创建并启动'}
+                                    {setupMode === 'clone' ? '克隆项目' : setupMode === 'copy' ? '复制项目' : '创建项目'}
                                 </Button>
                             ) : null}
                         </DialogFooter>
@@ -1700,6 +1742,7 @@ export default function ContentPanel({
     onTitleChange,
     onProjectSwitch,
     onProjectDelete,
+    onProjectStart,
     onProjectStop,
     onAddProject,
     onCreateBlankMakeProject,
@@ -1770,7 +1813,9 @@ export default function ContentPanel({
     const [projectSetupInitialMode, setProjectSetupInitialMode] = useState<'menu'>('menu');
     const [switchingProjectId, setSwitchingProjectId] = useState<string | null>(null);
     const [deletingProjectId, setDeletingProjectId] = useState<string | null>(null);
+    const [startingProjectId, setStartingProjectId] = useState<string | null>(null);
     const [stoppingProjectId, setStoppingProjectId] = useState<string | null>(null);
+    const [aiStrategyTemplatesOpen, setAiStrategyTemplatesOpen] = useState(false);
     const [isAddingProject, setIsAddingProject] = useState(false);
     const [isCreatingBlankProject, setIsCreatingBlankProject] = useState(false);
     const [isCloningProject, setIsCloningProject] = useState(false);
@@ -2163,17 +2208,33 @@ export default function ContentPanel({
         }
     };
 
+    const handleProjectStart = async (projectId: string) => {
+        const normalizedProjectId = projectId.trim();
+        if (!normalizedProjectId || startingProjectId || stoppingProjectId) {
+            return;
+        }
+        setStartingProjectId(normalizedProjectId);
+        try {
+            await Promise.resolve(onProjectStart(normalizedProjectId));
+            toast.success('已启动客户端');
+        } catch (error: any) {
+            toast.error(error?.message || '启动客户端失败');
+        } finally {
+            setStartingProjectId(null);
+        }
+    };
+
     const handleProjectStop = async (projectId: string) => {
         const normalizedProjectId = projectId.trim();
-        if (!normalizedProjectId || stoppingProjectId) {
+        if (!normalizedProjectId || stoppingProjectId || startingProjectId) {
             return;
         }
         setStoppingProjectId(normalizedProjectId);
         try {
             await Promise.resolve(onProjectStop(normalizedProjectId));
-            toast.success('已终止客户端');
+            toast.success('已关闭客户端');
         } catch (error: any) {
-            toast.error(error?.message || '终止客户端失败');
+            toast.error(error?.message || '关闭客户端失败');
         } finally {
             setStoppingProjectId(null);
         }
@@ -3057,8 +3118,26 @@ export default function ContentPanel({
                         </DropdownMenu>
                     </TooltipProvider>
 
-                    {externalOpenMenu ? (
-                        <div className="flex items-center gap-1">
+                    <div className="flex items-center gap-1">
+                        <TooltipProvider>
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button
+                                        type="button"
+                                        variant="ghost"
+                                        size="icon"
+                                        className="h-7 w-7"
+                                        aria-label="AI 策略模板"
+                                        title="AI 策略模板"
+                                        onClick={() => setAiStrategyTemplatesOpen(true)}
+                                    >
+                                        <SlidersHorizontal className="h-3.5 w-3.5" />
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>AI 策略模板</TooltipContent>
+                            </Tooltip>
+                        </TooltipProvider>
+                        {externalOpenMenu ? (
                             <OpenInDropdown
                             handleOpenProjectInIDE={handleOpenProjectInIDE}
                             preferredIDE={preferredIDE}
@@ -3077,9 +3156,13 @@ export default function ContentPanel({
                             onPreferredIDEChange={onPreferredIDEChange}
                             onOpenAISettings={onOpenAISettings}
                             />
-                        </div>
-                    ) : null}
+                        ) : null}
+                    </div>
                 </div>
+                <AiStrategyTemplatesDialog
+                    open={aiStrategyTemplatesOpen}
+                    onOpenChange={setAiStrategyTemplatesOpen}
+                />
 
                 <div className="px-2 pb-2">
                     {isEditingTitle ? (
@@ -3122,9 +3205,12 @@ export default function ContentPanel({
                                             const active = project.id === activeProjectId;
                                             const switching = project.id === switchingProjectId;
                                             const deleting = project.id === deletingProjectId;
+                                            const starting = project.id === startingProjectId;
                                             const stopping = project.id === stoppingProjectId;
                                             const running = project.runtimeStatus?.running === true;
+                                            const canDelete = project.systemKind !== 'import-pool' && project.deletable !== false;
                                             const displayRoot = formatProjectRootDisplayPath(project.root);
+                                            const projectActionBusy = Boolean(switchingProjectId || deletingProjectId || startingProjectId || stoppingProjectId);
                                             return (
                                                 <DropdownMenuItem
                                                     key={project.id}
@@ -3132,7 +3218,7 @@ export default function ContentPanel({
                                                         'group/project-item flex min-w-0 items-center gap-2 rounded-md px-2 py-2 text-left',
                                                         active && 'bg-accent text-accent-foreground',
                                                     )}
-                                                    disabled={Boolean(switchingProjectId || deletingProjectId || stoppingProjectId)}
+                                                    disabled={projectActionBusy}
                                                     onSelect={(event) => {
                                                         event.preventDefault();
                                                         void handleProjectSwitch(project.id);
@@ -3141,6 +3227,11 @@ export default function ContentPanel({
                                                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                                                         <span className="flex max-w-full min-w-0 items-center gap-1.5">
                                                             <span className="min-w-0 truncate text-[13px] font-medium">{project.name || UNTITLED_PROJECT_LABEL}</span>
+                                                            {project.systemKind === 'import-pool' ? (
+                                                                <span className="shrink-0 rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium leading-none text-muted-foreground">
+                                                                    系统
+                                                                </span>
+                                                            ) : null}
                                                             {running ? (
                                                                 <span className="shrink-0 rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-medium leading-none text-emerald-700">
                                                                     运行中
@@ -3155,8 +3246,8 @@ export default function ContentPanel({
                                                             variant="ghost"
                                                             size="icon"
                                                             className="h-7 w-7 shrink-0 opacity-0 group-hover/project-item:opacity-100 focus-visible:opacity-100 transition-opacity hover:bg-destructive/10 hover:text-destructive"
-                                                            aria-label={`终止 ${project.name || UNTITLED_PROJECT_LABEL}`}
-                                                            disabled={Boolean(switchingProjectId || deletingProjectId || stoppingProjectId)}
+                                                            aria-label={`关闭 ${project.name || UNTITLED_PROJECT_LABEL}`}
+                                                            disabled={projectActionBusy}
                                                             onClick={(event) => {
                                                                 event.preventDefault();
                                                                 event.stopPropagation();
@@ -3165,14 +3256,31 @@ export default function ContentPanel({
                                                         >
                                                             {stopping ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Square className="h-3.5 w-3.5" />}
                                                         </Button>
-                                                    ) : null}
+                                                    ) : (
+                                                        <Button
+                                                            type="button"
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            className="h-7 w-7 shrink-0 opacity-0 group-hover/project-item:opacity-100 focus-visible:opacity-100 transition-opacity hover:bg-emerald-50 hover:text-emerald-700"
+                                                            aria-label={`启动 ${project.name || UNTITLED_PROJECT_LABEL}`}
+                                                            disabled={projectActionBusy}
+                                                            onClick={(event) => {
+                                                                event.preventDefault();
+                                                                event.stopPropagation();
+                                                                void handleProjectStart(project.id);
+                                                            }}
+                                                        >
+                                                            {starting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}
+                                                        </Button>
+                                                    )}
+                                                    {canDelete ? (
                                                     <Button
                                                         type="button"
                                                         variant="ghost"
                                                         size="icon"
                                                         className="h-7 w-7 shrink-0 opacity-0 group-hover/project-item:opacity-100 focus-visible:opacity-100 transition-opacity hover:bg-destructive/10 hover:text-destructive"
                                                         aria-label={`从列表移除 ${project.name || UNTITLED_PROJECT_LABEL}`}
-                                                        disabled={Boolean(switchingProjectId || deletingProjectId || stoppingProjectId)}
+                                                        disabled={projectActionBusy}
                                                         onClick={(event) => {
                                                             event.preventDefault();
                                                             event.stopPropagation();
@@ -3181,6 +3289,7 @@ export default function ContentPanel({
                                                     >
                                                         <Trash2 className="h-3.5 w-3.5" />
                                                     </Button>
+                                                    ) : null}
                                                     {switching ? (
                                                         <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground" />
                                                     ) : deleting ? (
@@ -3199,7 +3308,7 @@ export default function ContentPanel({
                                             <DropdownMenuSeparator />
                                             <DropdownMenuItem
                                                 className="h-8 gap-2 text-sm"
-                                                disabled={Boolean(switchingProjectId || deletingProjectId || stoppingProjectId)}
+                                                disabled={Boolean(switchingProjectId || deletingProjectId || startingProjectId || stoppingProjectId)}
                                                 onSelect={(event) => {
                                                     event.preventDefault();
                                                     setProjectSetupInitialMode('menu');

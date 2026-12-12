@@ -59,6 +59,9 @@ import { handleGitApi, type GitWorkspaceCommandExecutor } from './managementApi.
 import { handleLegacyDocsApi } from './managementApi.legacyDocs.ts';
 import { handleLegacyWebSocketApi } from './managementApi.legacyWebSocket.ts';
 import { handleProjectRegistryApi } from './managementApi.projectRegistry.ts';
+import { handleImportPoolApi } from './managementApi.importPool.ts';
+import { handleAiStrategyTemplatesApi } from './managementApi.aiStrategyTemplates.ts';
+import { isImportPoolProjectId } from './importPool.ts';
 import { handleAxhubReviewReportsApi } from './managementApi.axhubReviewReports.ts';
 import { handleReviewReportsApi } from './managementApi.reviewReports.ts';
 import { handlePrototypeAnnotationApi } from './managementApi.prototypeAnnotation.ts';
@@ -247,15 +250,23 @@ function createProjectEntryBase(project: RegisteredProject) {
 
 function toProjectEntry(project: RegisteredProject) {
   const entry = createProjectEntryBase(project);
+  const importPool = isImportPoolProjectId(project.id);
+  const systemFields = importPool
+    ? { systemKind: 'import-pool' as const, deletable: false as const }
+    : { deletable: true as const };
   const availabilityError = getProjectMetadataAvailabilityError(project);
   if (availabilityError) {
     return {
       ...entry,
+      ...systemFields,
       unavailable: true,
       error: availabilityError,
     };
   }
-  return entry;
+  return {
+    ...entry,
+    ...systemFields,
+  };
 }
 
 function toProjectIdentity(project: RegisteredProject) {
@@ -1261,6 +1272,16 @@ export async function handleManagementApi(req: IncomingMessage, res: ServerRespo
   if (pathname === '/api/version') {
     const activeProject = getProjectRegistryForRequest(options).getActiveProject();
     sendJson(res, { version: readMakeServerVersion(), projectId: activeProject?.id ?? null });
+    return true;
+  }
+
+  if (handleImportPoolApi(req, res, options, pathname)) {
+    return true;
+  }
+
+  if (handleAiStrategyTemplatesApi(req, res, options, pathname, {
+    resolveProjectContext,
+  })) {
     return true;
   }
 

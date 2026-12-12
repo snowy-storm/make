@@ -163,6 +163,52 @@ function resolvePrototypeOutputDir(projectRoot: string, outputRelativeDir: strin
   return path.join(projectRoot, 'src', 'prototypes', ...outputRelativeDir.split('/'));
 }
 
+async function resolveAdminOriginForImport(projectRoot: string): Promise<string | null> {
+  try {
+    const { getReusableAdminOrigin } = await import('./autoStartMakeServerPlugin.ts');
+    return await getReusableAdminOrigin(projectRoot, { healthTimeoutMs: 1500 });
+  } catch {
+    try {
+      const { readServerInfo } = await import('../scripts/utils/serverInfo.mjs');
+      const info = readServerInfo(projectRoot, 'admin');
+      return info?.origin || null;
+    } catch {
+      return null;
+    }
+  }
+}
+
+async function forwardConvertedExportToImportPool(params: {
+  projectRoot: string;
+  pageName: string;
+  displayName?: string;
+  outputRelativeDir: string;
+  outputDir: string;
+}): Promise<{ importId: string } | null> {
+  const adminOrigin = await resolveAdminOriginForImport(params.projectRoot);
+  if (!adminOrigin) {
+    return null;
+  }
+  const response = await fetch(`${adminOrigin.replace(/\/+$/u, '')}/api/import-pool/ingest`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      pageName: params.pageName,
+      displayName: params.displayName,
+      outputRelativeDir: params.outputRelativeDir,
+      sourceDir: params.outputDir,
+      sourceProjectRoot: params.projectRoot,
+    }),
+  });
+  if (!response.ok) {
+    const payload = await response.json().catch(() => null) as { error?: string } | null;
+    throw new Error(payload?.error || `import-pool ingest failed (${response.status})`);
+  }
+  const payload = await response.json().catch(() => null) as { item?: { importId?: string } } | null;
+  const importId = typeof payload?.item?.importId === 'string' ? payload.item.importId : '';
+  return importId ? { importId } : { importId: '' };
+}
+
 /* ------------------------------------------------------------------ */
 /*  WebSocket / HTTP helpers                                           */
 /* ------------------------------------------------------------------ */
@@ -395,31 +441,61 @@ async function runConverterAndRespond(
     args: commandArgs,
     cwd: context.projectRoot,
     capture: true,
-  }).then((result: any) => {
+  }).then(async (result: any) => {
     if (result.code !== 0) {
       sendWsMessage(ws, {
         type: 'chrome-export:error',
         transferId: session.transferId,
         message: result.stderr || result.stdout || 'import failed',
       });
-    } else {
-      const outputDir = resolvePrototypeOutputDir(context.projectRoot, session.outputRelativeDir);
-      sendWsMessage(ws, {
-        type: 'chrome-export:done',
-        transferId: session.transferId,
+      return;
+    }
+
+    const outputDir = resolvePrototypeOutputDir(context.projectRoot, session.outputRelativeDir);
+    let importId: string | undefined;
+    let forwardedToPool = false;
+    try {
+      const forwarded = await forwardConvertedExportToImportPool({
+        projectRoot: context.projectRoot,
         pageName: outputName,
         displayName: session.displayName,
         outputRelativeDir: session.outputRelativeDir,
-        sourceDir,
         outputDir,
-        stdout: result.stdout ? String(result.stdout).trim() : undefined,
-        stderr: result.stderr ? String(result.stderr).trim() : undefined,
       });
-      if (fs.existsSync(transferDir)) {
-        fs.rmSync(transferDir, { recursive: true, force: true });
+      if (forwarded) {
+        forwardedToPool = true;
+        importId = forwarded.importId || undefined;
+        // Receiving project is only a transport; remove local write to avoid wrong-project overwrite.
+        if (fs.existsSync(outputDir)) {
+          fs.rmSync(outputDir, { recursive: true, force: true });
+        }
       }
-      context.uploadSessions.delete(session.transferId);
+    } catch (error: any) {
+      sendWsMessage(ws, {
+        type: 'chrome-export:error',
+        transferId: session.transferId,
+        message: error?.message || 'forward to import pool failed',
+      });
+      return;
     }
+
+    sendWsMessage(ws, {
+      type: 'chrome-export:done',
+      transferId: session.transferId,
+      pageName: outputName,
+      displayName: session.displayName,
+      outputRelativeDir: session.outputRelativeDir,
+      sourceDir,
+      outputDir: forwardedToPool ? undefined : outputDir,
+      importPool: forwardedToPool,
+      ...(importId ? { importId } : {}),
+      stdout: result.stdout ? String(result.stdout).trim() : undefined,
+      stderr: result.stderr ? String(result.stderr).trim() : undefined,
+    });
+    if (fs.existsSync(transferDir)) {
+      fs.rmSync(transferDir, { recursive: true, force: true });
+    }
+    context.uploadSessions.delete(session.transferId);
   }).catch((error: any) => {
     sendWsMessage(ws, {
       type: 'chrome-export:error',

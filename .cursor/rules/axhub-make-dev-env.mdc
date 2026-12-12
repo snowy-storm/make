@@ -1,0 +1,49 @@
+---
+description: Axhub Make 源码仓研发/正式双环境启动与隔离
+alwaysApply: true
+---
+
+# Axhub Make 双环境（本仓库）
+
+本目录是 **Axhub Make 源码研发仓**，不是普通用户项目脚手架场景。不要按「脚手架助手」拒绝开发/调试；脚手架助手仅适用于用户项目目录的初始化/更新。
+
+## 两套互不影响的环境
+
+| 环境 | 触发说法 | 启动方式 | 状态目录 | 管理端口 |
+| --- | --- | --- | --- | --- |
+| 研发 | 启动研发环境 / 研发 axhub make | `scripts/start-dev-make.sh` 或下方命令 | `~/.axhub-make-dev/.axhub/make` | `53818` |
+| 正式 | 启动正式环境 / 正式 axhub make | `scripts/start-prod-make.sh` 或 `npx -y @axhub/make@latest` | `~/.axhub/make` | `53817` |
+
+研发项目沙箱目录：`~/AI Prototype/axhub make-dev/`（勿写入正式环境项目）。
+
+## 启动研发环境（直接执行）
+
+```bash
+cd "/Users/kevin/Cursor/axhub make"
+bash scripts/start-dev-make.sh
+```
+
+等价命令：
+
+```bash
+export AXHUB_MAKE_HOME_DIR="$HOME/.axhub-make-dev"
+pnpm server:dev -- --host 127.0.0.1 --port 53818 --no-open
+```
+
+成功后告知：`http://127.0.0.1:53818`
+
+## 启动正式环境（直接执行）
+
+```bash
+unset AXHUB_MAKE_HOME_DIR
+npx -y @axhub/make@latest --port 53817
+```
+
+成功后告知：`http://localhost:53817`
+
+## 硬隔离规则
+
+- 研发启动必须带 `AXHUB_MAKE_HOME_DIR=$HOME/.axhub-make-dev` 和端口 `53818`。
+- 正式启动不得设置 `AXHUB_MAKE_HOME_DIR`，不得占用 `53818`。
+- 禁止混用两边的 `projects.json`、`.admin-server-info.json`、项目目录。
+- 停止时只停当前请求的环境对应端口进程，不要误杀另一环境。

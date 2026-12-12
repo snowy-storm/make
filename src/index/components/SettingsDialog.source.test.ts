@@ -339,6 +339,12 @@ describe('SettingsDialog source', () => {
     expect(source).not.toContain('复制全局配置提示词');
     expect(localAgentSettingsSource).toContain('server.config.json');
     expect(localAgentSettingsSource).toContain('rules/axhub-make-global-settings.md');
+    expect(source).toContain('loadAiStrategyTemplates');
+    expect(source).toContain('handleApplyAiStrategyTemplate');
+    expect(source).toContain('selectedAiStrategyTemplateId');
+    expect(source).toContain('选择全局 AI 策略模板');
+    expect(source).toContain('应用');
+    expect(source).toContain("/api/ai-strategy-templates/${encodeURIComponent(templateId)}/apply");
   });
 
   it('renders the AI purpose controls as a bordered responsive table without horizontal overflow', () => {

@@ -41,6 +41,12 @@ export interface ConfiguredRegistryRoute {
   mode: 'configured';
   reason: 'environment-configured' | 'npm-configured' | 'scoped-npm-configured' | 'config-unavailable';
   probes: [];
+  /**
+   * When the configured registry is a known public npm registry, keep using the
+   * user's config first, then allow one network fallback to the other public mirror.
+   */
+  selected?: typeof NPM_OFFICIAL_REGISTRY | typeof NPM_MIRROR_REGISTRY;
+  alternate?: typeof NPM_OFFICIAL_REGISTRY | typeof NPM_MIRROR_REGISTRY;
 }
 
 export type MakeClientRegistryRoute = AutomaticRegistryRoute | ConfiguredRegistryRoute;
@@ -64,6 +70,31 @@ function stringValue(value: unknown): string {
 function normalizedRegistryUrl(value: unknown): string {
   const normalized = stringValue(value).replace(/\/+$/u, '');
   return /^(?:null|undefined)$/iu.test(normalized) ? '' : normalized;
+}
+
+export function matchPublicNpmRegistry(
+  value: unknown,
+): typeof NPM_OFFICIAL_REGISTRY | typeof NPM_MIRROR_REGISTRY | null {
+  const normalized = normalizedRegistryUrl(value);
+  if (!normalized) {
+    return null;
+  }
+  if (normalized === NPM_OFFICIAL_REGISTRY.url) {
+    return NPM_OFFICIAL_REGISTRY;
+  }
+  if (normalized === NPM_MIRROR_REGISTRY.url) {
+    return NPM_MIRROR_REGISTRY;
+  }
+  return null;
+}
+
+function publicRegistryFallback(
+  selected: typeof NPM_OFFICIAL_REGISTRY | typeof NPM_MIRROR_REGISTRY,
+): Pick<ConfiguredRegistryRoute, 'alternate' | 'selected'> {
+  return {
+    selected,
+    alternate: selected.id === 'npmmirror' ? NPM_OFFICIAL_REGISTRY : NPM_MIRROR_REGISTRY,
+  };
 }
 
 function minimumVersion(specifier: unknown): string | undefined {
@@ -217,8 +248,17 @@ export async function resolveMakeClientRegistryRoute(options: {
   runCommand: RegistryCommandRunner;
 }): Promise<MakeClientRegistryRoute> {
   const env = options.env || process.env;
-  if (stringValue(env.NPM_CONFIG_REGISTRY) || stringValue(env.npm_config_registry)) {
-    return { mode: 'configured', probes: [], reason: 'environment-configured' };
+  const environmentRegistry = normalizedRegistryUrl(
+    env.NPM_CONFIG_REGISTRY || env.npm_config_registry,
+  );
+  if (environmentRegistry) {
+    const matched = matchPublicNpmRegistry(environmentRegistry);
+    return {
+      mode: 'configured',
+      probes: [],
+      reason: 'environment-configured',
+      ...(matched ? publicRegistryFallback(matched) : {}),
+    };
   }
 
   let effectiveRegistry: string;
@@ -243,13 +283,24 @@ export async function resolveMakeClientRegistryRoute(options: {
     return { mode: 'configured', probes: [], reason: 'config-unavailable' };
   }
   if (effectiveRegistry !== NPM_OFFICIAL_REGISTRY.url) {
-    return { mode: 'configured', probes: [], reason: 'npm-configured' };
+    const matched = matchPublicNpmRegistry(effectiveRegistry);
+    return {
+      mode: 'configured',
+      probes: [],
+      reason: 'npm-configured',
+      ...(matched ? publicRegistryFallback(matched) : {}),
+    };
   }
   if (explicitRegistry.scopedRegistry) {
     return { mode: 'configured', probes: [], reason: 'scoped-npm-configured' };
   }
   if (explicitRegistry.registry) {
-    return { mode: 'configured', probes: [], reason: 'npm-configured' };
+    return {
+      mode: 'configured',
+      probes: [],
+      reason: 'npm-configured',
+      ...publicRegistryFallback(NPM_OFFICIAL_REGISTRY),
+    };
   }
 
   const probeRegistry = options.probeRegistry || ((registry, packages, timeoutMs) => (

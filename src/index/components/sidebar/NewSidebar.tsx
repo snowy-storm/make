@@ -90,6 +90,7 @@ export default function NewSidebar(rawProps: NewSidebarProps) {
         onTitleChange,
         onProjectSwitch,
         onProjectDelete,
+        onProjectStart,
         onProjectStop,
         onAddProject,
         onCreateBlankMakeProject,
@@ -204,6 +205,7 @@ export default function NewSidebar(rawProps: NewSidebarProps) {
                 onTitleChange={onTitleChange}
                 onProjectSwitch={onProjectSwitch}
                 onProjectDelete={onProjectDelete}
+                onProjectStart={onProjectStart}
                 onProjectStop={onProjectStop}
                 onAddProject={onAddProject}
                 onCreateBlankMakeProject={onCreateBlankMakeProject}

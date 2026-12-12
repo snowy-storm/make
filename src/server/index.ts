@@ -44,6 +44,7 @@ import { closeManagedOpenCodeServers, readManagedOpenCodeServerUrl } from './age
 import { getLocalIP, getRequestUrl, sendJson } from './http.ts';
 import { removeLegacyCursorIntegration } from './cursorLegacyCleanup.ts';
 import { getMakeClientDevStatus } from './makeClientProject.ts';
+import { prepareManualProjectRuntimesOnBoot } from './importPool.ts';
 import { handleManagementApi } from './managementApi.ts';
 import {
   getLanAccessGateDecision,
@@ -751,6 +752,18 @@ export async function startMakeServer(options: StartMakeServerOptions): Promise<
   if (lanHost !== 'localhost' && !options.quiet) {
     console.log(`Axhub Make network URL: http://${lanHost}:${actualPort}`);
   }
+
+  // User projects stay stopped until manually started; only the import pool runtime is ensured.
+  void prepareManualProjectRuntimesOnBoot({
+    homeDir: serverInfoHomeDir,
+    registryPath: options.registryPath,
+    adminServerInfo: adminServerInfo || undefined,
+    quiet: options.quiet,
+  }).catch((error) => {
+    if (!options.quiet) {
+      console.warn(`Unable to prepare project runtimes on boot: ${error?.message || error}`);
+    }
+  });
 
   return {
     port: actualPort,

@@ -12,3 +12,5 @@ export * from './ai-services-settings.ts';
 export * from './codex-local-config.ts';
 export * from './make-client-marker.ts';
 export * from './make-state-health.ts';
+export * from './ai-strategy-templates.ts';
+export * from './project-ai-config.ts';

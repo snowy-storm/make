@@ -158,3 +158,49 @@ export function buildGlobalSettingsAiPrompt({ makeApiOrigin, projectId }: Global
     '完成后重新读取文件，确认只发生了已确认字段的变化，并报告每个文件、字段、验证结果和任何未执行的高风险操作。',
   ].join('\n');
 }
+
+export interface AiStrategyTemplatesAiPromptParams {
+  makeApiOrigin: string;
+  projectId?: string;
+  templateId?: string;
+  homeDirHint?: string;
+}
+
+export function buildAiStrategyTemplatesAiPrompt({
+  makeApiOrigin,
+  projectId,
+  templateId,
+  homeDirHint,
+}: AiStrategyTemplatesAiPromptParams): string {
+  const apiOrigin = normalizePromptApiOrigin(makeApiOrigin);
+  const encodedProjectId = encodeURIComponent(String(projectId || '').trim());
+  const homeHint = String(homeDirHint || '').trim()
+    || '正式环境 `~/.axhub/make`；研发环境 `~/.axhub-make-dev/.axhub/make`';
+
+  return [
+    '请帮我安全配置 Axhub Make 的全局 AI 策略模板。',
+    '',
+    `当前 Make API 地址：${apiOrigin}`,
+    `当前项目 ID：${String(projectId || '').trim() || '(未提供)'}`,
+    `当前模板 ID：${String(templateId || '').trim() || '(未指定，先列出后确认)'}`,
+    `状态目录提示：${homeHint}`,
+    '',
+    '开始前必须先阅读项目内的 `rules/axhub-make-ai-strategy.md`（若缺失则阅读 Make 客户端同名规则），并先列出本次实际会改动的模板、字段路径，再等待我确认后写入。',
+    '策略模板位于用户主目录状态目录下的 `ai-strategy-templates.json`；新建项目选择模板后会写入项目 `.axhub/make/project-ai.json`。',
+    '优先使用 Make API：`GET/POST /api/ai-strategy-templates`、`PUT/DELETE /api/ai-strategy-templates/<id>`；也可用 `fromCurrentGlobal: true` 从当前全局配置生成 payload。',
+    '模板可包含：`automation`（本地 CLI Agent / ACP / 打开行为）、`assistant`（本地 ACP 地址）、`ai`（公开服务字段，不含密钥）、`toolOpenState`（本地应用路径）。',
+    '不得写入真实 API Key / accessKey；模板中凭据字段保持空字符串。不得修改 `server.secrets.json`，不得回显敏感值。',
+    '本次默认只改 AI 策略模板；若用户明确要求同步到某个项目，再写入该项目的 `project-ai.json`，不要改动原型源码或 `axhub.config.json` 业务字段。',
+    '',
+    '当用户要求配置本地 Agent 或本地应用路径时，先探测是否已安装；缺失时只能使用官方渠道安装，安装后找到实际可执行路径，再写入对应 `toolOpenState` 字段。',
+    `写入 CLI 路径后，调用 GET ${apiOrigin}/api/agent/versions?agent=<agent>。只有 ` +
+      '`agents.<agent>.status` 为 `installed` 且存在版本值时才保留；否则恢复原值并说明失败原因。',
+    encodedProjectId
+      ? `对可作为 ACP Provider 的 Agent，调用 POST ${apiOrigin}/api/ai/runs?projectId=${encodedProjectId}，请求体使用 ` +
+        '`scene: "agent-provider-test"`、`client: "acp:<agent>"` 和固定提示词 `请只返回 AXHUB_AGENT_TEST_OK，不要返回其他文字。`；SSE 响应包含 `AXHUB_AGENT_TEST_OK` 才算通过。'
+      : '若已提供项目 ID，再对 ACP Provider 做 agent-provider-test 验证；未提供时先询问项目 ID。',
+    '桌面 Agent / 本地应用：验证路径存在且可启动；无 CLI 版本检测时报告“路径验证通过、CLI 版本检测不适用”，不能伪造通过状态。',
+    '',
+    '完成后重新读取模板（或 API 响应），确认只发生了已确认字段的变化，并报告每个模板、字段、验证结果和任何未执行的高风险操作。',
+  ].join('\n');
+}

@@ -91,6 +91,8 @@ export interface MakeClientOrchestrationOptions {
   pollIntervalMs?: number;
   progressLogger?: MakeClientProgressLogger;
   diagnosticLog?: DiagnosticLog;
+  /** When true, start (or reuse) the client Vite after create/clone/copy. Default false. */
+  ensureDev?: boolean;
 }
 
 export interface MakeClientDevResult {
@@ -1177,9 +1179,15 @@ async function resolveProjectRegistryRoute(
 }
 
 function registryCandidates(route: MakeClientRegistryRoute): Array<string | undefined> {
-  return route.mode === 'automatic'
-    ? [route.selected.url, route.alternate.url]
-    : [undefined];
+  if (route.mode === 'automatic') {
+    return [route.selected.url, route.alternate.url];
+  }
+  // Keep the user's configured registry first (undefined = inherit npmrc/env).
+  // When that registry is a known public mirror, allow one network fallback.
+  if (route.selected && route.alternate) {
+    return [undefined, route.alternate.url];
+  }
+  return [undefined];
 }
 
 async function runMakeClientInstallWithRegistryRoute(params: {
@@ -1225,7 +1233,7 @@ async function runMakeClientInstallWithRegistryRoute(params: {
       if (!hasAlternate || !isRetryableRegistryError(lastError)) {
         throw lastError;
       }
-      if (shouldLogMakeClientProgress() && params.route.mode === 'automatic') {
+      if (shouldLogMakeClientProgress() && params.route.selected && params.route.alternate) {
         console.info(
           `[make-client:registry] retry method=${params.method} from=${index === 0 ? params.route.selected.id : params.route.alternate.id}`,
         );
@@ -2441,9 +2449,10 @@ function ensureAdminServerInfo(
   if (!adminServerInfo) {
     return;
   }
+  // Admin server info is global; never rewrite its projectRoot to a client project path
+  // (that breaks the next Make boot with record-project-root-mismatch).
   writeServerInfo(projectRoot, 'admin', {
     ...adminServerInfo,
-    projectRoot,
   }, options);
 }
 
@@ -2635,6 +2644,29 @@ export async function stopMakeClientDevServer(
   };
 }
 
+export async function stopRegisteredMakeClientRuntimes(
+  projects: Array<{ id: string; root: string }>,
+  options: { excludeProjectIds?: Iterable<string> } = {},
+): Promise<Array<{ projectId: string; stopped: boolean }>> {
+  const excluded = new Set(
+    Array.from(options.excludeProjectIds || []).map((id) => String(id || '').trim()).filter(Boolean),
+  );
+  const results: Array<{ projectId: string; stopped: boolean }> = [];
+  for (const project of projects) {
+    const projectId = String(project.id || '').trim();
+    if (!projectId || excluded.has(projectId)) {
+      continue;
+    }
+    try {
+      const stopped = await stopMakeClientDevServer(projectId, project.root);
+      results.push({ projectId, stopped: stopped.stopped });
+    } catch {
+      results.push({ projectId, stopped: false });
+    }
+  }
+  return results;
+}
+
 async function ensureMakeClientDevServerInternal(
   projectRoot: string,
   options: MakeClientOrchestrationOptions = {},
@@ -2768,10 +2800,10 @@ export async function copyMakeClientProject(
 ): Promise<{
   projectRoot: string;
   marker: MakeClientMarker;
-  dev: MakeClientDevResult;
+  dev: MakeClientDevResult | null;
   progress: MakeClientProgressSnapshot;
   copiedDependencies: boolean;
-  installMethod: MakeClientDependencyInstallMethod;
+  installMethod: MakeClientDependencyInstallMethod | null;
 }> {
   const sourceRoot = path.resolve(params.sourceProjectRoot);
   const sourceMarker = validateExistingMakeClientProject(sourceRoot);
@@ -2827,6 +2859,18 @@ export async function copyMakeClientProject(
       ensureMakeClientScripts(projectRoot);
       return nextMarker;
     });
+
+    if (options.ensureDev !== true) {
+      if (shouldFinishProgress) progressLogger.finish('success');
+      return {
+        projectRoot,
+        marker,
+        dev: null,
+        progress: progressLogger.snapshot(),
+        copiedDependencies,
+        installMethod: null,
+      };
+    }
 
     const installDependenciesForCopy = async (
       dependencyRunner: MakeClientCommandRunner,
@@ -2887,7 +2931,7 @@ export async function cloneMakeClientProject(
 ): Promise<{
   projectRoot: string;
   marker: MakeClientMarker;
-  dev: MakeClientDevResult;
+  dev: MakeClientDevResult | null;
   progress: MakeClientProgressSnapshot;
   prompt?: string;
 }> {
@@ -2973,11 +3017,13 @@ export async function cloneMakeClientProject(
       return nextMarker;
     });
 
-    const dev = await ensureMakeClientDevServer(projectRoot, {
-      ...options,
-      commandRunner: runner,
-      progressLogger,
-    });
+    const dev = options.ensureDev === true
+      ? await ensureMakeClientDevServer(projectRoot, {
+        ...options,
+        commandRunner: runner,
+        progressLogger,
+      })
+      : null;
     if (shouldFinishProgress) progressLogger.finish('success');
     return {
       projectRoot,
@@ -3010,7 +3056,7 @@ export async function createBlankMakeClientProject(
     projectName?: string;
   },
   options: MakeClientOrchestrationOptions = {},
-): Promise<{ projectRoot: string; marker: MakeClientMarker; dev: MakeClientDevResult; progress: MakeClientProgressSnapshot }> {
+): Promise<{ projectRoot: string; marker: MakeClientMarker; dev: MakeClientDevResult | null; progress: MakeClientProgressSnapshot }> {
   const parentRoot = path.resolve(params.parentRoot);
   if (!fs.existsSync(parentRoot) || !fs.statSync(parentRoot).isDirectory()) {
     throw new MakeClientProjectError('INVALID_MAKE_PROJECT_FOLDER_NAME', 'Parent folder does not exist', { status: 400 });
@@ -3049,11 +3095,13 @@ export async function createBlankMakeClientProject(
       ensureMakeClientScripts(projectRoot);
       return nextMarker;
     });
-    const dev = await ensureMakeClientDevServer(projectRoot, {
-      ...options,
-      commandRunner: runner,
-      progressLogger,
-    });
+    const dev = options.ensureDev === true
+      ? await ensureMakeClientDevServer(projectRoot, {
+        ...options,
+        commandRunner: runner,
+        progressLogger,
+      })
+      : null;
     if (shouldFinishProgress) progressLogger.finish('success');
     return { projectRoot, marker, dev, progress: progressLogger.snapshot() };
   } catch (error) {

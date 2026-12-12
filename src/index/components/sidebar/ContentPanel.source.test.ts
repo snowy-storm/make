@@ -1102,23 +1102,28 @@ describe('ContentPanel project switcher source', () => {
     expect(switchSource).not.toContain('projectId === activeProjectId');
   });
 
-  it('shows local runtime state and a stop action for running projects', () => {
+  it('shows start when stopped and stop when running', () => {
     const source = readContentPanelSource();
     const projectSwitcherSource = source.slice(
       source.indexOf('{projects.length > 0 ? projects.map((project) => {'),
       source.indexOf(') : (', source.indexOf('{projects.length > 0 ? projects.map((project) => {')),
     );
 
+    expect(source).toContain('onProjectStart: (projectId: string) => void | Promise<void>;');
     expect(source).toContain('onProjectStop: (projectId: string) => void | Promise<void>;');
+    expect(source).toContain('const [startingProjectId, setStartingProjectId] = useState<string | null>(null);');
     expect(source).toContain('const [stoppingProjectId, setStoppingProjectId] = useState<string | null>(null);');
+    expect(source).toContain('const handleProjectStart = async (projectId: string) => {');
     expect(source).toContain('const handleProjectStop = async (projectId: string) => {');
     expect(source).toContain('w-[360px]');
     expect(projectSwitcherSource).toContain('const running = project.runtimeStatus?.running === true;');
     expect(projectSwitcherSource).toContain('运行中');
-    expect(projectSwitcherSource).toContain('aria-label={`终止 ${project.name || UNTITLED_PROJECT_LABEL}`}');
-    expect(projectSwitcherSource).toContain('className="h-7 w-7 shrink-0 opacity-0 group-hover/project-item:opacity-100 focus-visible:opacity-100 transition-opacity hover:bg-destructive/10 hover:text-destructive"');
+    expect(projectSwitcherSource).toContain('aria-label={`关闭 ${project.name || UNTITLED_PROJECT_LABEL}`}');
+    expect(projectSwitcherSource).toContain('aria-label={`启动 ${project.name || UNTITLED_PROJECT_LABEL}`}');
     expect(projectSwitcherSource).toContain('<Square className="h-3.5 w-3.5" />');
+    expect(projectSwitcherSource).toContain('<Play className="h-3.5 w-3.5" />');
     expect(projectSwitcherSource).toContain('void handleProjectStop(project.id);');
+    expect(projectSwitcherSource).toContain('void handleProjectStart(project.id);');
     expect(projectSwitcherSource).toContain('event.stopPropagation();');
   });
 

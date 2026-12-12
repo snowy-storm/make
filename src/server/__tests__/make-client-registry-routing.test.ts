@@ -93,6 +93,28 @@ describe('make client npm registry routing', () => {
     expect(probeRegistry).not.toHaveBeenCalled();
   });
 
+  it('attaches a public fallback when the environment registry is npmmirror', async () => {
+    const runCommand = vi.fn();
+    const probeRegistry = vi.fn();
+
+    await expect(resolveMakeClientRegistryRoute({
+      cwd: '/tmp/make-client',
+      env: { NPM_CONFIG_REGISTRY: 'https://registry.npmmirror.com/' },
+      npmCommand: 'npm',
+      probePackages: [],
+      probeRegistry,
+      runCommand,
+    })).resolves.toEqual({
+      mode: 'configured',
+      probes: [],
+      reason: 'environment-configured',
+      selected: NPM_MIRROR_REGISTRY,
+      alternate: NPM_OFFICIAL_REGISTRY,
+    });
+    expect(runCommand).not.toHaveBeenCalled();
+    expect(probeRegistry).not.toHaveBeenCalled();
+  });
+
   it('preserves a non-default effective npm registry without probing', async () => {
     const runCommand = vi.fn(async (_command: string, args: string[]) => ({
       stdout: args.includes('ls') ? '' : 'https://registry.example.test/\n',
@@ -116,6 +138,29 @@ describe('make client npm registry routing', () => {
       ['config', 'get', 'registry'],
       expect.objectContaining({ cwd: '/tmp/make-client' }),
     );
+    expect(probeRegistry).not.toHaveBeenCalled();
+  });
+
+  it('attaches a public fallback when npmrc points at npmmirror', async () => {
+    const runCommand = vi.fn(async (_command: string, args: string[]) => ({
+      stdout: args.includes('ls') ? '' : 'https://registry.npmmirror.com/\n',
+    }));
+    const probeRegistry = vi.fn();
+
+    await expect(resolveMakeClientRegistryRoute({
+      cwd: '/tmp/make-client',
+      env: {},
+      npmCommand: 'npm',
+      probePackages: [],
+      probeRegistry,
+      runCommand,
+    })).resolves.toEqual({
+      mode: 'configured',
+      probes: [],
+      reason: 'npm-configured',
+      selected: NPM_MIRROR_REGISTRY,
+      alternate: NPM_OFFICIAL_REGISTRY,
+    });
     expect(probeRegistry).not.toHaveBeenCalled();
   });
 
@@ -143,6 +188,8 @@ describe('make client npm registry routing', () => {
       mode: 'configured',
       probes: [],
       reason: 'npm-configured',
+      selected: NPM_OFFICIAL_REGISTRY,
+      alternate: NPM_MIRROR_REGISTRY,
     });
     expect(probeRegistry).not.toHaveBeenCalled();
   });

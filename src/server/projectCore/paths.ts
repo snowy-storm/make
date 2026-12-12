@@ -20,6 +20,8 @@ export const GLOBAL_PROJECTS_REGISTRY_FILE_NAME = 'projects.json';
 export const GLOBAL_SERVER_CONFIG_FILE_NAME = 'server.config.json';
 export const GLOBAL_SERVER_SECRETS_FILE_NAME = 'server.secrets.json';
 export const GLOBAL_MAKE_SERVICE_LOG_FILE_NAME = 'make-service.log';
+export const GLOBAL_AI_STRATEGY_TEMPLATES_FILE_NAME = 'ai-strategy-templates.json';
+export const PROJECT_AI_CONFIG_FILE_NAME = 'project-ai.json';
 
 export function resolveProjectRoot(projectRoot: string): string {
   return path.resolve(projectRoot);
@@ -44,6 +46,14 @@ export function getGlobalServerConfigPath(homeDir?: string): string {
 
 export function getGlobalServerSecretsPath(homeDir?: string): string {
   return path.join(getGlobalMakeStateDir(homeDir), GLOBAL_SERVER_SECRETS_FILE_NAME);
+}
+
+export function getAiStrategyTemplatesPath(homeDir?: string): string {
+  return path.join(getGlobalMakeStateDir(homeDir), GLOBAL_AI_STRATEGY_TEMPLATES_FILE_NAME);
+}
+
+export function getProjectAiConfigPath(projectRoot: string): string {
+  return path.join(getMakeStateDir(projectRoot), PROJECT_AI_CONFIG_FILE_NAME);
 }
 
 export function getGlobalMakeServiceLogPath(homeDir?: string): string {

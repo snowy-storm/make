@@ -2101,6 +2101,18 @@ export function assertExternalPublishConfirmed(options = {}) {
   }
 }
 
+export function assertInstallPromptDocsReady(repoRoot = process.cwd()) {
+  const promptDocPath = path.join(repoRoot, 'docs', 'start-axhub-make-with-ai.md');
+  if (!fs.existsSync(promptDocPath)) {
+    throw new Error('Missing docs/start-axhub-make-with-ai.md. Update the GitHub install prompt doc before publishing.');
+  }
+  const contents = fs.readFileSync(promptDocPath, 'utf8');
+  if (!contents.trim()) {
+    throw new Error('docs/start-axhub-make-with-ai.md is empty. Update the GitHub install prompt before publishing.');
+  }
+  console.log('Install prompt doc present: docs/start-axhub-make-with-ai.md (confirm it covers this release before pushing).');
+}
+
 function runRelease(manifest, options) {
   if (!options.skipGithub && !options.githubRepo) {
     throw new Error('Missing --github-repo OWNER/REPO for GitHub Release. Use --skip-github to publish npm only.');
@@ -2117,6 +2129,10 @@ function runRelease(manifest, options) {
 
   if (!options.skipNpm || !options.skipGithub) {
     assertExternalPublishConfirmed(options);
+  }
+
+  if (!options.skipGithub) {
+    assertInstallPromptDocsReady(repoRoot);
   }
 
   if (!options.skipNpm) {

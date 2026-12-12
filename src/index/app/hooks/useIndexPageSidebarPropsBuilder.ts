@@ -68,6 +68,7 @@ interface UseIndexPageSidebarPropsBuilderParams {
         setSearchText: (text: string) => void;
         switchProject: (projectId: string) => void | Promise<void>;
         deleteProject: (projectId: string) => void | Promise<void>;
+        startProjectDevServer: (projectId: string) => void | Promise<void>;
         stopProjectDevServer: (projectId: string) => void | Promise<void>;
         addProjectFromLocalPath: (root: string) => boolean | void | Promise<boolean | void>;
         createBlankMakeProject: (params: {
@@ -259,6 +260,7 @@ export function useIndexPageSidebarPropsBuilder({
             onTitleChange: deps.resources.handleProjectTitleChange,
             onProjectSwitch: deps.switchProject,
             onProjectDelete: deps.deleteProject,
+            onProjectStart: deps.startProjectDevServer,
             onProjectStop: deps.stopProjectDevServer,
             onAddProject: async (root) => {
                 const result = await Promise.resolve(deps.addProjectFromLocalPath(root));

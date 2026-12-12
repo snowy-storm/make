@@ -250,6 +250,7 @@ export interface NewSidebarActions {
     onTitleChange: (title: string) => void | Promise<void>;
     onProjectSwitch: (projectId: string) => void | Promise<void>;
     onProjectDelete: (projectId: string) => void | Promise<void>;
+    onProjectStart: (projectId: string) => void | Promise<void>;
     onProjectStop: (projectId: string) => void | Promise<void>;
     onAddProject: (root: string) => boolean | void | Promise<boolean | void>;
     onCreateBlankMakeProject: (params: {

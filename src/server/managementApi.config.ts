@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import {
+  applyProjectAiOverlay,
   getConfigPath,
   maskAiServicesSettings,
   mergeAiServicesSettingsPatch,
@@ -290,7 +291,8 @@ export function handleConfigApi(
       }
       : { name: handlers.toProjectIdentity(activeProject).name };
     const serverConfigStore = handlers.getServerConfigStoreForRequest(options);
-    const serverConfig = serverConfigStore.getConfig({ activeProjectRoot: requestProjectRoot });
+    const globalServerConfig = serverConfigStore.getConfig({ activeProjectRoot: requestProjectRoot });
+    const serverConfig = applyProjectAiOverlay(globalServerConfig, requestProjectRoot);
     return { requestProjectRoot, config, projectInfo, serverConfigStore, serverConfig };
   };
 

@@ -1905,6 +1905,41 @@ describe('make-server make client project APIs', () => {
     ]);
   });
 
+  it('retries a configured npmmirror registry once when DNS fails', async () => {
+    const defaultRoot = createTempRoot();
+    writeProjectMetadata(defaultRoot);
+    const projectRoot = createTempRoot('axhub-make-client-configured-npmmirror-retry-');
+    writeMakeClientMarker(projectRoot, 'configured-npmmirror-retry', 'Configured NPMMIRROR Retry');
+    writeRegistryRoutingMakeClientPackage(projectRoot);
+    writeMakeClientMetadata(projectRoot, 'configured-npmmirror-retry', 'Configured NPMMIRROR Retry');
+    const registryFetchMock = installNpmRegistryFetchMock();
+    runLocalCommandMock.mockImplementation(async (command: string, args: string[]) => {
+      if ((command === 'npm' || command === 'npm.cmd') && args.join(' ') === 'config get registry') {
+        return { ...localCommandResult(command, args), stdout: 'https://registry.npmmirror.com/\n' };
+      }
+      if ((command === 'npm' || command === 'npm.cmd') && args[0] === 'install') {
+        if (!args.some((arg) => arg.startsWith('--registry='))) {
+          throw Object.assign(new Error('getaddrinfo ENOTFOUND registry.npmmirror.com'), { code: 'ENOTFOUND' });
+        }
+        if (args.includes('--registry=https://registry.npmjs.org')) {
+          writeInstalledMakeClientDependencies(projectRoot);
+        }
+      }
+      return localCommandResult(command, args);
+    });
+    installRuntimeSpawnMock(51741);
+
+    const result = await registerAndEnsureMakeClient(defaultRoot, projectRoot, 'configured-npmmirror-retry');
+
+    expect(result).toMatchObject({ status: 200, body: { success: true } });
+    const installCalls = runLocalCommandMock.mock.calls.filter(([, args]) => args[0] === 'install');
+    expect(installCalls.map(([, args]) => args)).toEqual([
+      ['install', '--include=dev'],
+      ['install', '--include=dev', '--registry=https://registry.npmjs.org'],
+    ]);
+    expect(registryFetchMock.mock.calls.some(([url]) => String(url).startsWith('https://registry.'))).toBe(false);
+  });
+
   it('keeps the selected registry when npm falls back to pnpm after a semantic error', async () => {
     const defaultRoot = createTempRoot();
     writeProjectMetadata(defaultRoot);

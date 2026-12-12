@@ -527,6 +527,9 @@ export default function SettingsDialog({ open, projectId, standalone, onClose, o
     const [localAcpRefreshing, setLocalAcpRefreshing] = useState(false);
     const [localAcpDetailsOpen, setLocalAcpDetailsOpen] = useState(false);
     const [agentDiagnosticsOpen, setAgentDiagnosticsOpen] = useState(false);
+    const [aiStrategyTemplates, setAiStrategyTemplates] = useState<Array<{ id: string; name: string }>>([]);
+    const [selectedAiStrategyTemplateId, setSelectedAiStrategyTemplateId] = useState('');
+    const [aiStrategyTemplateApplying, setAiStrategyTemplateApplying] = useState(false);
     const [makeClientUpdateStatus, setMakeClientUpdateStatus] = useState<MakeClientUpdateStatus | null>(null);
     const [makeClientUpdateResult, setMakeClientUpdateResult] = useState<MakeClientUpdateApplyResult | null>(null);
     const [makeClientUpdateError, setMakeClientUpdateError] = useState<unknown>(null);
@@ -577,6 +580,9 @@ export default function SettingsDialog({ open, projectId, standalone, onClose, o
             setLocalAcpConnecting(false);
             setLocalAcpRefreshing(false);
             setLocalAcpDetailsOpen(false);
+            setAiStrategyTemplates([]);
+            setSelectedAiStrategyTemplateId('');
+            setAiStrategyTemplateApplying(false);
             setAgentDiagnosticsOpen(false);
             setAgentVersionRefreshingProvider(null);
             aiTabVersionLoadedRef.current = false;
@@ -612,6 +618,7 @@ export default function SettingsDialog({ open, projectId, standalone, onClose, o
             void handleLocalAcpRuntimeCheck({ silent: true });
         }
         const configPromise = loadConfig();
+        void loadAiStrategyTemplates();
         if (isAiStandalone) {
             void configPromise.then(() => loadAgentVersions());
         }
@@ -662,6 +669,150 @@ export default function SettingsDialog({ open, projectId, standalone, onClose, o
             console.error('Error loading config:', error);
             toast.error('加载配置失败');
             return null;
+        }
+    };
+
+    const loadAiStrategyTemplates = async () => {
+        try {
+            const response = await fetch('/api/ai-strategy-templates');
+            const payload = await response.json().catch(() => null);
+            if (!response.ok) {
+                throw new Error(payload?.error || '读取 AI 策略模板失败');
+            }
+            const templates = Array.isArray(payload?.templates)
+                ? payload.templates
+                    .filter((item: any) => item && typeof item.id === 'string' && typeof item.name === 'string')
+                    .map((item: any) => ({ id: String(item.id), name: String(item.name) }))
+                : [];
+            setAiStrategyTemplates(templates);
+            setSelectedAiStrategyTemplateId((current) => (
+                current && templates.some((item: { id: string }) => item.id === current)
+                    ? current
+                    : templates[0]?.id || ''
+            ));
+        } catch (error) {
+            console.error('Error loading AI strategy templates:', error);
+            setAiStrategyTemplates([]);
+            setSelectedAiStrategyTemplateId('');
+        }
+    };
+
+    const applyAiStrategyPayloadToForm = (payload: any) => {
+        const automation = payload?.automation && typeof payload.automation === 'object' ? payload.automation : {};
+        const ai = payload?.ai && typeof payload.ai === 'object' ? payload.ai : {};
+        const toolOpenState = (payload?.toolOpenState && typeof payload.toolOpenState === 'object'
+            ? payload.toolOpenState
+            : {}) as LocalAgentToolOpenState;
+        setFormState((previous) => ({
+            ...previous,
+            conversationPromptClient: normalizePromptClientPreference(automation.conversationPromptClient),
+            conversationModel: typeof automation.conversationModel === 'string' ? automation.conversationModel : '',
+            annotationPromptClient: normalizePromptClientPreference(automation.annotationPromptClient),
+            annotationModel: typeof automation.annotationModel === 'string' ? automation.annotationModel : '',
+            canvasPromptClient: normalizePromptClientPreference(automation.canvasPromptClient),
+            canvasModel: typeof automation.canvasModel === 'string' ? automation.canvasModel : '',
+            agentRunConcurrency: sanitizeAgentRunConcurrency(automation.agentRunConcurrency),
+            autoClearCompletedComments: automation.autoClearCompletedComments !== false,
+            injectLocalAiEntry: automation.injectLocalAiEntry !== false,
+            launchLocalAiApp: automation.launchLocalAiApp !== false,
+            localDesktopAgentPaths: readLocalAgentPathEntries(toolOpenState, 'desktop'),
+            aiBaseUrl: String(ai?.imageGeneration?.baseUrl || previous.aiBaseUrl || DEFAULT_FORM_STATE.aiBaseUrl),
+            aiModel: String(ai?.imageGeneration?.model || previous.aiModel || DEFAULT_FORM_STATE.aiModel),
+        }));
+    };
+
+    const handleApplyAiStrategyTemplate = async () => {
+        const templateId = selectedAiStrategyTemplateId.trim();
+        if (!templateId) {
+            toast.error('请先选择 AI 策略模板');
+            return;
+        }
+        setAiStrategyTemplateApplying(true);
+        try {
+            const response = await fetch(buildSettingsUrl(`/api/ai-strategy-templates/${encodeURIComponent(templateId)}/apply`), {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({}),
+            });
+            const body = await response.json().catch(() => null);
+            if (!response.ok) {
+                throw new Error(body?.error || '应用 AI 策略模板失败');
+            }
+            applyAiStrategyPayloadToForm(body?.payload);
+            const templateName = typeof body?.templateName === 'string' && body.templateName.trim()
+                ? body.templateName.trim()
+                : (aiStrategyTemplates.find((item) => item.id === templateId)?.name || '所选模板');
+            toast.success(`已应用「${templateName}」，可继续个性化修改后保存`);
+        } catch (error: any) {
+            console.error('Error applying AI strategy template:', error);
+            toast.error(error?.message || '应用 AI 策略模板失败');
+        } finally {
+            setAiStrategyTemplateApplying(false);
+        }
+    };
+
+    const buildProjectAiPayloadFromForm = (currentConfig: Config) => {
+        const toolOpenState = buildLocalAgentToolOpenStatePatch(
+            currentConfig.toolOpenState,
+            formState.localDesktopAgentPaths,
+        );
+        return {
+            automation: {
+                ...(currentConfig.automation || {}),
+                conversationPromptClient: formState.conversationPromptClient || null,
+                conversationModel: formState.conversationModel.trim() || null,
+                annotationPromptClient: formState.annotationPromptClient || null,
+                annotationModel: formState.annotationModel.trim() || null,
+                canvasPromptClient: formState.canvasPromptClient || null,
+                canvasModel: formState.canvasModel.trim() || null,
+                agentRunConcurrency: sanitizeAgentRunConcurrency(formState.agentRunConcurrency),
+                autoClearCompletedComments: formState.autoClearCompletedComments,
+                injectLocalAiEntry: formState.injectLocalAiEntry,
+                launchLocalAiApp: formState.launchLocalAiApp,
+            },
+            ai: {
+                imageGeneration: {
+                    baseUrl: formState.aiBaseUrl.trim() || 'https://api.openai.com/v1',
+                    apiKey: '',
+                    model: formState.aiModel.trim() || 'gpt-image-2',
+                },
+                doubao: {
+                    appId: currentConfig.ai?.doubao?.appId || '',
+                    accessKey: '',
+                    speaker: currentConfig.ai?.doubao?.speaker || '',
+                },
+                processing: {
+                    baseUrl: currentConfig.ai?.processing?.baseUrl || 'https://api.openai.com/v1',
+                    apiKey: '',
+                    model: currentConfig.ai?.processing?.model || 'gpt-4.1-mini',
+                },
+                vision: {
+                    endpoint: currentConfig.ai?.vision?.endpoint || '',
+                    apiKey: '',
+                    model: currentConfig.ai?.vision?.model || '',
+                    family: currentConfig.ai?.vision?.family || '',
+                    responseFormat: currentConfig.ai?.vision?.responseFormat || 'auto',
+                },
+            },
+            toolOpenState,
+            assistant: {
+                webBaseUrl: currentConfig.assistant?.webBaseUrl || null,
+                apiBaseUrl: currentConfig.assistant?.apiBaseUrl || null,
+            },
+        };
+    };
+
+    const syncProjectAiFromForm = async (currentConfig: Config) => {
+        const response = await fetch(buildSettingsUrl('/api/project-ai'), {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                payload: buildProjectAiPayloadFromForm(currentConfig),
+            }),
+        });
+        const body = await response.json().catch(() => null);
+        if (!response.ok) {
+            throw new Error(body?.error || '同步项目 AI 策略失败');
         }
     };
 
@@ -1309,6 +1460,11 @@ export default function SettingsDialog({ open, projectId, standalone, onClose, o
                     const error = await response.json().catch(() => ({}));
                     throw new Error((error as any)?.error || 'Failed to save AI config');
                 }
+                await syncProjectAiFromForm({
+                    ...currentConfig,
+                    automation: globalConfig.automation,
+                    toolOpenState: globalConfig.toolOpenState as Config['toolOpenState'],
+                });
                 const result = await response.json();
                 toast.success(result.message || 'AI 配置已保存');
                 onSaved?.();
@@ -1364,6 +1520,10 @@ export default function SettingsDialog({ open, projectId, standalone, onClose, o
             if (!response.ok) {
                 const error = await response.json().catch(() => ({}));
                 throw new Error((error as any)?.error || 'Failed to save config');
+            }
+
+            if (activeTab === 'ai') {
+                await syncProjectAiFromForm(config);
             }
 
             const syncResponse = await fetch(buildSettingsUrl('/api/themes/sync-design'), {
@@ -2049,6 +2209,7 @@ export default function SettingsDialog({ open, projectId, standalone, onClose, o
                                         </SettingsConfigRow>
                                     </SettingsSectionSurface>
                                 </SettingsCollapsiblePanel>
+
                             </div>
 
                             <div className={aiSettingsSection === 'other' ? 'contents' : 'hidden'}>
@@ -2352,17 +2513,54 @@ export default function SettingsDialog({ open, projectId, standalone, onClose, o
                     </TabsContent>
 
                     <SheetFooter className="flex flex-row items-center justify-between gap-3 border-t px-5 py-3.5">
-                        <div className="min-w-0">
+                        <div className="min-w-0 flex-1">
                             {activeTab === 'ai' ? (
-                                <Button
-                                    type="button"
-                                    variant="link"
-                                    size="sm"
-                                    className="h-auto px-0 py-0 text-xs text-emerald-600 hover:text-emerald-700"
-                                    onClick={() => void handleCopyGlobalSettingsAiPrompt()}
-                                >
-                                    复制 AI 配置提示词
-                                </Button>
+                                <div className="flex flex-wrap items-center gap-2">
+                                    <Select
+                                        value={selectedAiStrategyTemplateId || undefined}
+                                        onValueChange={setSelectedAiStrategyTemplateId}
+                                        disabled={aiStrategyTemplateApplying || loading || aiStrategyTemplates.length === 0}
+                                    >
+                                        <SelectTrigger
+                                            className="h-8 w-[min(100%,220px)]"
+                                            aria-label="选择全局 AI 策略模板"
+                                        >
+                                            <SelectValue placeholder={aiStrategyTemplates.length ? '选择全局 AI 策略模板' : '暂无策略模板'} />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            {aiStrategyTemplates.map((template) => (
+                                                <SelectItem key={template.id} value={template.id}>
+                                                    {template.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        size="sm"
+                                        className="h-8"
+                                        disabled={
+                                            !selectedAiStrategyTemplateId
+                                            || aiStrategyTemplateApplying
+                                            || loading
+                                            || aiStrategyTemplates.length === 0
+                                        }
+                                        onClick={() => void handleApplyAiStrategyTemplate()}
+                                    >
+                                        {aiStrategyTemplateApplying ? <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" /> : null}
+                                        应用
+                                    </Button>
+                                    <Button
+                                        type="button"
+                                        variant="link"
+                                        size="sm"
+                                        className="h-auto px-0 py-0 text-xs text-emerald-600 hover:text-emerald-700"
+                                        onClick={() => void handleCopyGlobalSettingsAiPrompt()}
+                                    >
+                                        复制 AI 配置提示词
+                                    </Button>
+                                </div>
                             ) : null}
                         </div>
                         <div className="flex shrink-0 items-center gap-2">
@@ -2371,7 +2569,7 @@ export default function SettingsDialog({ open, projectId, standalone, onClose, o
                                 variant="outline"
                                 size="sm"
                                 onClick={onClose}
-                                disabled={loading || aiImageConfigTest.status === 'testing' || makeClientUpdateApplying}
+                                disabled={loading || aiImageConfigTest.status === 'testing' || makeClientUpdateApplying || aiStrategyTemplateApplying}
                             >
                                 取消
                             </Button>
@@ -2381,7 +2579,7 @@ export default function SettingsDialog({ open, projectId, standalone, onClose, o
                                     variant="brand"
                                     size="sm"
                                     onClick={handleSave}
-                                    disabled={loading || aiImageConfigTest.status === 'testing'}
+                                    disabled={loading || aiImageConfigTest.status === 'testing' || aiStrategyTemplateApplying}
                                 >
                                     {loading ? '保存中...' : '保存'}
                                 </Button>

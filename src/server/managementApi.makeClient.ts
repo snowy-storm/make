@@ -21,6 +21,7 @@ import {
   stopMakeClientDevServer,
   validateExistingMakeClientProject,
 } from './makeClientProject.ts';
+import { getAiStrategyTemplate, writeProjectAiConfig } from './projectCore/index.ts';
 
 interface MakeClientProjectRegistry {
   getRegistry?: () => {
@@ -112,6 +113,19 @@ export function handleMakeClientProjectApi(
         }, { status: 400 });
         return;
       }
+      const aiStrategyTemplateId = typeof body?.aiStrategyTemplateId === 'string'
+        ? body.aiStrategyTemplateId.trim()
+        : '';
+      const aiStrategyTemplate = aiStrategyTemplateId
+        ? getAiStrategyTemplate(aiStrategyTemplateId, options.serverInfoHomeDir)
+        : null;
+      if (aiStrategyTemplateId && !aiStrategyTemplate) {
+        sendJson(res, {
+          error: 'AI strategy template not found',
+          code: 'AI_TEMPLATE_NOT_FOUND',
+        }, { status: 404 });
+        return;
+      }
       const result = await createBlankMakeClientProject({
         parentRoot,
         folderName,
@@ -121,6 +135,9 @@ export function handleMakeClientProjectApi(
         serverInfoHomeDir: options.serverInfoHomeDir,
         diagnosticLog: options.diagnosticLog,
       });
+      if (aiStrategyTemplate) {
+        writeProjectAiConfig(result.projectRoot, aiStrategyTemplate.payload);
+      }
       const project = handlers.addOrUpdateMakeClientRegistryProject({
         id: result.marker.project.id,
         name: result.marker.project.name,
@@ -133,8 +150,9 @@ export function handleMakeClientProjectApi(
         phase: 'ready',
         project: handlers.toProjectEntry(project),
         marker: result.marker,
-        runtime: result.dev.runtime,
+        ...(result.dev?.runtime ? { runtime: result.dev.runtime } : {}),
         progress: result.progress,
+        ...(aiStrategyTemplateId ? { aiStrategyTemplateId } : {}),
       }, { status: 201 });
     }).catch((error: any) => {
       sendJson(res, makeClientErrorPayload(error), { status: Number(error?.status || 500) });
@@ -188,7 +206,7 @@ export function handleMakeClientProjectApi(
         phase: 'ready',
         project: handlers.toProjectEntry(project),
         marker: result.marker,
-        runtime: result.dev.runtime,
+        ...(result.dev?.runtime ? { runtime: result.dev.runtime } : {}),
         progress: result.progress,
       }, { status: 201 });
     }).catch((error: any) => {
@@ -243,10 +261,10 @@ export function handleMakeClientProjectApi(
         phase: 'ready',
         project: handlers.toProjectEntry(copiedProject),
         marker: result.marker,
-        runtime: result.dev.runtime,
+        ...(result.dev?.runtime ? { runtime: result.dev.runtime } : {}),
         progress: result.progress,
         copiedDependencies: result.copiedDependencies,
-        installMethod: result.installMethod,
+        ...(result.installMethod ? { installMethod: result.installMethod } : {}),
       }, { status: 201 });
     }).catch((error: any) => {
       sendJson(res, makeClientErrorPayload(error, {

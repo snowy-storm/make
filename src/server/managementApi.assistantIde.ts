@@ -53,7 +53,9 @@ import type { ManagementApiOptions } from './managementApi.ts';
 const CANVAS_PROTOTYPE_GENERATION_SCENE = 'canvas-prototype-generation';
 const CANVAS_PROTOTYPE_GENERATION_TIMEOUT_SECONDS = 600;
 const CANVAS_PROTOTYPE_GENERATION_SESSION_TTL_SECONDS = 30;
-const AGENT_VERSION_TIMEOUT_MS = 2_000;
+// Cursor Agent CLI (`agent --version`) routinely needs ~2s even when warm; keep
+// headroom for cold starts / compile-cache warmup so detection does not flake.
+const AGENT_VERSION_TIMEOUT_MS = 10_000;
 const AGENT_LATEST_VERSION_TIMEOUT_MS = 3_000;
 const TRAEWORK_PROJECT_OPEN_UNSUPPORTED_MESSAGE = 'TRAEWORK 暂不支持自动打开当前项目';
 const TRAEWORK_SURFACE_ONLY_NOTICE = 'TRAEWORK 已打开并注入 Axhub Make，但不支持自动打开目录，请在 TRAEWORK 中手动选择当前项目目录。';

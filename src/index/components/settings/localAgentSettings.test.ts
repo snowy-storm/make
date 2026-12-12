@@ -116,6 +116,28 @@ describe('local Agent settings', () => {
     expect(prompt).toContain('路径验证通过、CLI 版本检测不适用');
   });
 
+  it('builds an AI strategy template prompt that prefers template APIs and the strategy rule', async () => {
+    const { buildAiStrategyTemplatesAiPrompt } = await loadLocalAgentSettings();
+    const prompt = buildAiStrategyTemplatesAiPrompt({
+      makeApiOrigin: 'http://127.0.0.1:53818/',
+      projectId: 'make-project-20261211',
+      templateId: 'tpl-1',
+      homeDirHint: '~/.axhub-make-dev/.axhub/make',
+    });
+
+    expect(prompt).toContain('http://127.0.0.1:53818');
+    expect(prompt).toContain('make-project-20261211');
+    expect(prompt).toContain('tpl-1');
+    expect(prompt).toContain('rules/axhub-make-ai-strategy.md');
+    expect(prompt).toContain('ai-strategy-templates.json');
+    expect(prompt).toContain('project-ai.json');
+    expect(prompt).toContain('/api/ai-strategy-templates');
+    expect(prompt).toContain('fromCurrentGlobal');
+    expect(prompt).toContain('toolOpenState');
+    expect(prompt).toContain('不得写入真实 API Key');
+    expect(prompt).toContain('AXHUB_AGENT_TEST_OK');
+  });
+
   it('preserves existing CLI Agent paths when only desktop settings are saved', async () => {
     const { buildLocalAgentToolOpenStatePatch } = await loadLocalAgentSettings();
     expect(buildLocalAgentToolOpenStatePatch({
