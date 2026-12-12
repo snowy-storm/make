@@ -307,8 +307,12 @@ describe('ContentAreaView review zoom source', () => {
     expect(source).toContain('setRuntimeUnavailablePreviewPath(requestPath)');
     expect(source).toContain("runtimeUnavailablePathMatchesResource(runtimeUnavailablePreviewPath, 'prototypes', selectedItem?.name)");
     expect(source).toContain("runtimeUnavailablePathMatchesResource(runtimeUnavailablePreviewPath, 'themes', selectedTheme?.name)");
-    expect(source).toContain('const selectedPrototypeClientUnavailable = selectedPrototypeRuntimeUnavailable || (');
-    expect(source).toContain('const selectedThemeClientUnavailable = selectedThemeRuntimeUnavailable || (');
+    expect(source).toContain('const selectedPrototypeClientUnavailable = !isImportPoolProject && (selectedPrototypeRuntimeUnavailable || (');
+    expect(source).toContain('const selectedThemeClientUnavailable = !isImportPoolProject && (selectedThemeRuntimeUnavailable || (');
+    expect(source).toContain('const makeClientRuntimeStopped = projectRuntimeStatus?.makeClient === true');
+    expect(source).toContain('const deferPrototypeClientPreview = viewMode === \'demo\'');
+    expect(source).not.toContain('正在检测客户端状态');
+    expect(source).not.toContain('正在检测 Make 状态');
   });
 
   it('renders reusable start guides with scoped scenes and aligned actions', () => {

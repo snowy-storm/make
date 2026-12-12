@@ -159,10 +159,6 @@ function resolveOutputRelativeDir(data: any, fallbackName: string) {
   return fallbackName;
 }
 
-function resolvePrototypeOutputDir(projectRoot: string, outputRelativeDir: string) {
-  return path.join(projectRoot, 'src', 'prototypes', ...outputRelativeDir.split('/'));
-}
-
 async function resolveAdminOriginForImport(projectRoot: string): Promise<string | null> {
   try {
     const { getReusableAdminOrigin } = await import('./autoStartMakeServerPlugin.ts');
@@ -425,16 +421,23 @@ async function runConverterAndRespond(
   }
 
   const scriptPath = path.join(context.projectRoot, 'scripts', 'chrome-export-converter.mjs');
+  const transferDir = path.join(context.projectRoot, 'temp', 'chrome-export', session.transferId);
+  const outputDir = path.join(transferDir, 'converted');
   const commandArgs = [scriptPath, sourceDir, outputName];
   if (session.displayName) {
     commandArgs.push('--display-name', session.displayName);
   }
-  commandArgs.push('--target-dir', session.outputRelativeDir);
+  commandArgs.push('--output-dir', outputDir);
 
   sendWsMessage(ws, { type: 'chrome-export:status', transferId: session.transferId, stage: 'importing' });
 
-  const transferDir = path.join(context.projectRoot, 'temp', 'chrome-export', session.transferId);
   const runCmd = await getRunCommand();
+  const finishTransfer = () => {
+    if (fs.existsSync(transferDir)) {
+      fs.rmSync(transferDir, { recursive: true, force: true });
+    }
+    context.uploadSessions.delete(session.transferId);
+  };
 
   void runCmd({
     command: nodeCommand,
@@ -448,12 +451,11 @@ async function runConverterAndRespond(
         transferId: session.transferId,
         message: result.stderr || result.stdout || 'import failed',
       });
+      finishTransfer();
       return;
     }
 
-    const outputDir = resolvePrototypeOutputDir(context.projectRoot, session.outputRelativeDir);
     let importId: string | undefined;
-    let forwardedToPool = false;
     try {
       const forwarded = await forwardConvertedExportToImportPool({
         projectRoot: context.projectRoot,
@@ -462,20 +464,23 @@ async function runConverterAndRespond(
         outputRelativeDir: session.outputRelativeDir,
         outputDir,
       });
-      if (forwarded) {
-        forwardedToPool = true;
-        importId = forwarded.importId || undefined;
-        // Receiving project is only a transport; remove local write to avoid wrong-project overwrite.
-        if (fs.existsSync(outputDir)) {
-          fs.rmSync(outputDir, { recursive: true, force: true });
-        }
+      if (!forwarded) {
+        sendWsMessage(ws, {
+          type: 'chrome-export:error',
+          transferId: session.transferId,
+          message: '导入池不可用，页面未写入当前项目',
+        });
+        finishTransfer();
+        return;
       }
+      importId = forwarded.importId || undefined;
     } catch (error: any) {
       sendWsMessage(ws, {
         type: 'chrome-export:error',
         transferId: session.transferId,
         message: error?.message || 'forward to import pool failed',
       });
+      finishTransfer();
       return;
     }
 
@@ -486,22 +491,19 @@ async function runConverterAndRespond(
       displayName: session.displayName,
       outputRelativeDir: session.outputRelativeDir,
       sourceDir,
-      outputDir: forwardedToPool ? undefined : outputDir,
-      importPool: forwardedToPool,
+      importPool: true,
       ...(importId ? { importId } : {}),
       stdout: result.stdout ? String(result.stdout).trim() : undefined,
       stderr: result.stderr ? String(result.stderr).trim() : undefined,
     });
-    if (fs.existsSync(transferDir)) {
-      fs.rmSync(transferDir, { recursive: true, force: true });
-    }
-    context.uploadSessions.delete(session.transferId);
+    finishTransfer();
   }).catch((error: any) => {
     sendWsMessage(ws, {
       type: 'chrome-export:error',
       transferId: session.transferId,
       message: error?.message || 'import failed',
     });
+    finishTransfer();
   });
 }
 

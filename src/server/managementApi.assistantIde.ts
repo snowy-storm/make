@@ -203,6 +203,8 @@ const DESKTOP_CLIENT_CONNECTION_ERROR_CODES = new Set([
   'project-renderer-timeout',
 ]);
 
+const CURSOR_DEBUGGER_UNAVAILABLE_NOTICE = '已打开 Cursor。当前安装的 Cursor 不支持调试连接，Make 面板未能注入，项目已直接打开。';
+
 export function desktopIntegrationOpenFailureMessage(
   provider: DesktopIntegrationProvider,
   result: { code: string; message: string },
@@ -361,17 +363,25 @@ async function openDesktopIntegrationOperation({
     };
   }
 
-  const open = mode === 'integrated'
-    ? openMakeAgentSurfaceProject
-    : openMakeAgentProjectOnly;
-  const result = await open({
+  const openOptions = {
     provider,
     makeOrigin,
     projectId,
     targetPath,
     appPath,
     newClient: launchLocalAiApp,
-  });
+  };
+  const open = mode === 'integrated'
+    ? openMakeAgentSurfaceProject
+    : openMakeAgentProjectOnly;
+  let result = await open(openOptions);
+  let debuggerLaunchUnavailable = false;
+  if (!result.ok && mode === 'integrated' && provider === 'cursor' && result.code === 'host-launch-failed') {
+    // Production Cursor rejects --remote-debugging-port and exits immediately.
+    // The executable path is still valid, so open the project without injection.
+    result = await openMakeAgentProjectOnly(openOptions);
+    debuggerLaunchUnavailable = true;
+  }
   if (!result.ok) throw new Error(desktopIntegrationOpenFailureMessage(provider, result));
 
   serverConfigStore.saveConfig({
@@ -382,7 +392,11 @@ async function openDesktopIntegrationOperation({
       },
     },
   });
-  return { url: result.url, openInBrowser: result.openInBrowser };
+  return {
+    url: result.url,
+    openInBrowser: result.openInBrowser,
+    ...(debuggerLaunchUnavailable ? { notice: CURSOR_DEBUGGER_UNAVAILABLE_NOTICE } : {}),
+  };
 }
 
 function firstVersionLine(...outputs: unknown[]): string {

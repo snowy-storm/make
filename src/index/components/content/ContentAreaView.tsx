@@ -30,6 +30,7 @@ import type { IDEAvailabilityMap, MainIDEPreference } from '../../../common/ide'
 import type { RuntimeAgentAvailability } from '../../../common/agent';
 import type { AcpProvider } from '@/common/assistant-context/types';
 import type { PromptExecutionMeta, PrototypeCreateDialogOpenOptions, SelectedResourceFolder } from '../../types/index-page.types';
+import { ImportPoolPlaceholder, isImportPoolProjectId } from '../../domains/import-pool';
 import type {
     MultiPageColumns,
     PreviewConfig,
@@ -828,7 +829,6 @@ interface ContentAreaProps {
 function ProjectContentEmptyState({
     kind,
     projectRuntimeStatus,
-    projectRuntimeStatusLoading = false,
     onStartMakeProject,
     onCopyStartServerErrorPrompt,
     startServerLoading = false,
@@ -836,7 +836,6 @@ function ProjectContentEmptyState({
 }: {
     kind: 'prototype' | 'doc';
     projectRuntimeStatus?: ProjectRuntimeStatus | null;
-    projectRuntimeStatusLoading?: boolean;
     onStartMakeProject?: () => void | Promise<void>;
     onCopyStartServerErrorPrompt?: () => void | Promise<void>;
     startServerLoading?: boolean;
@@ -867,9 +866,6 @@ function ProjectContentEmptyState({
                 <Rocket className="mx-auto mb-4 h-14 w-14 text-muted-foreground opacity-20" />
                 <div className="text-base font-medium text-foreground">{title}</div>
                 <div className="mt-2 text-[12px] leading-5 text-muted-foreground">{description}</div>
-                {projectRuntimeStatusLoading ? (
-                    <div className="mt-4 text-[12px] text-muted-foreground">正在检测 Make 状态...</div>
-                ) : null}
                 {shouldShowStartButton ? (
                     <Button
                         type="button"
@@ -912,7 +908,6 @@ function ProjectContentEmptyState({
 function ClientPreviewUnavailableState({
     contentKind,
     clientUrl,
-    projectRuntimeStatusLoading = false,
     onStartMakeProject,
     onCopyStartServerErrorPrompt,
     startServerLoading = false,
@@ -920,7 +915,6 @@ function ClientPreviewUnavailableState({
 }: {
     contentKind: 'prototype' | 'theme';
     clientUrl?: string;
-    projectRuntimeStatusLoading?: boolean;
     onStartMakeProject?: () => void | Promise<void>;
     onCopyStartServerErrorPrompt?: () => void | Promise<void>;
     startServerLoading?: boolean;
@@ -943,9 +937,6 @@ function ClientPreviewUnavailableState({
                     <div className="mx-auto mt-3 max-w-full truncate rounded-md border bg-background/70 px-2.5 py-1.5 text-[11px] text-muted-foreground">
                         {normalizedClientUrl}
                     </div>
-                ) : null}
-                {projectRuntimeStatusLoading ? (
-                    <div className="mt-4 text-[12px] text-muted-foreground">正在检测客户端状态...</div>
                 ) : null}
                 {onStartMakeProject ? (
                     <Button
@@ -2323,20 +2314,39 @@ export default function ContentArea({
         && Boolean(selectedTheme)
         && Boolean(String(selectedTheme ? selectedTheme.clientUrl || selectedTheme.previewUrl : '').trim())
         && runtimeUnavailablePathMatchesResource(runtimeUnavailablePreviewPath, 'themes', selectedTheme?.name);
-    const selectedPrototypeClientUnavailable = selectedPrototypeRuntimeUnavailable || (
+    const makeClientRuntimeStopped = projectRuntimeStatus?.makeClient === true
+        && projectRuntimeStatus.running !== true;
+    const makeClientRuntimePending = projectRuntimeStatusLoading
+        && projectRuntimeStatus?.running !== true
+        && projectRuntimeStatus?.makeClient !== false;
+    const isImportPoolProject = isImportPoolProjectId(activeProjectId);
+    const importPoolPagePreviewPending = isImportPoolProject
+        && viewMode === 'demo'
+        && Boolean(selectedItem)
+        && selectedItem?.previewDisabled !== true
+        && projectRuntimeStatus?.running !== true;
+    const selectedPrototypeClientUnavailable = !isImportPoolProject && (selectedPrototypeRuntimeUnavailable || (
         viewMode === 'demo'
         && Boolean(selectedItem)
         && selectedItem?.previewDisabled !== true
-        && projectRuntimeStatus?.makeClient === true
-        && projectRuntimeStatus.running !== true
-    );
-    const selectedThemeClientUnavailable = selectedThemeRuntimeUnavailable || (
+        && makeClientRuntimeStopped
+    ));
+    const deferPrototypeClientPreview = viewMode === 'demo'
+        && Boolean(selectedItem)
+        && selectedItem?.previewDisabled !== true
+        && !selectedPrototypeClientUnavailable
+        && (projectRuntimeStatus == null || makeClientRuntimePending);
+    const selectedThemeClientUnavailable = !isImportPoolProject && (selectedThemeRuntimeUnavailable || (
         contentMode === 'theme'
         && Boolean(selectedTheme)
         && Boolean(String(selectedTheme ? selectedTheme.clientUrl || selectedTheme.previewUrl : '').trim())
-        && projectRuntimeStatus?.makeClient === true
-        && projectRuntimeStatus.running !== true
-    );
+        && makeClientRuntimeStopped
+    ));
+    const deferThemeClientPreview = contentMode === 'theme'
+        && Boolean(selectedTheme)
+        && Boolean(String(selectedTheme ? selectedTheme.clientUrl || selectedTheme.previewUrl : '').trim())
+        && !selectedThemeClientUnavailable
+        && (projectRuntimeStatus == null || makeClientRuntimePending);
 
     useEffect(() => {
         setRuntimeUnavailablePreviewPath(null);
@@ -2783,12 +2793,11 @@ export default function ContentArea({
                 return (
                     <ProjectContentEmptyState
                         kind="doc"
-                        projectRuntimeStatus={projectRuntimeStatus}
-                        projectRuntimeStatusLoading={projectRuntimeStatusLoading}
-                        onStartMakeProject={onStartMakeProject}
-                        onCopyStartServerErrorPrompt={onCopyStartServerErrorPrompt}
-                        startServerLoading={startServerLoading}
-                        startServerError={startServerError}
+                        projectRuntimeStatus={isImportPoolProject ? null : projectRuntimeStatus}
+                        onStartMakeProject={isImportPoolProject ? undefined : onStartMakeProject}
+                        onCopyStartServerErrorPrompt={isImportPoolProject ? undefined : onCopyStartServerErrorPrompt}
+                        startServerLoading={isImportPoolProject ? false : startServerLoading}
+                        startServerError={isImportPoolProject ? '' : startServerError}
                     />
                 );
             }
@@ -2966,16 +2975,21 @@ export default function ContentArea({
 
         return (
             <div className="h-full min-h-0 bg-muted/20">
-                {selectedThemeClientUnavailable ? (
+                {isImportPoolProject && projectRuntimeStatus?.running !== true ? (
+                    <div className="flex h-full w-full items-center justify-center px-6 text-center text-[12px] text-muted-foreground">
+                        {startServerError || '正在打开页面'}
+                    </div>
+                ) : selectedThemeClientUnavailable ? (
                     <ClientPreviewUnavailableState
                         contentKind="theme"
                         clientUrl={themePreviewUrl}
-                        projectRuntimeStatusLoading={projectRuntimeStatusLoading}
                         onStartMakeProject={onStartMakeProject}
                         onCopyStartServerErrorPrompt={onCopyStartServerErrorPrompt}
                         startServerLoading={startServerLoading}
                         startServerError={startServerError}
                     />
+                ) : deferThemeClientPreview ? (
+                    <div className="h-full w-full bg-muted/20" />
                 ) : (
                     <iframe
                         ref={previewIframeRef}
@@ -3093,7 +3107,11 @@ export default function ContentArea({
             )}
         >
             {selectedItem ? (
-                selectedItem.placeholder === true && viewMode === 'demo' ? (
+                importPoolPagePreviewPending ? (
+                    <div className="flex h-full w-full items-center justify-center px-6 text-center text-[12px] text-muted-foreground">
+                        {startServerError || '正在打开页面'}
+                    </div>
+                ) : selectedItem.placeholder === true && viewMode === 'demo' ? (
                     <StartGuide
                         kind="prototype"
                         item={selectedItem}
@@ -3131,12 +3149,13 @@ export default function ContentArea({
                     ) : selectedPrototypeClientUnavailable ? (
                         <PrototypeClientUnavailableState
                             clientUrl={selectedItem.clientUrl || selectedItem.previewUrl}
-                            projectRuntimeStatusLoading={projectRuntimeStatusLoading}
                             onStartMakeProject={onStartMakeProject}
                             onCopyStartServerErrorPrompt={onCopyStartServerErrorPrompt}
                             startServerLoading={startServerLoading}
                             startServerError={startServerError}
                         />
+                    ) : deferPrototypeClientPreview ? (
+                        <div className="h-full w-full bg-muted/20" />
                     ) : previewLayout.mode === 'multi-page' ? (
                         <MultiPagePreviewCanvas
                             selectedItem={selectedItem}
@@ -3296,15 +3315,21 @@ export default function ContentArea({
                 />
             ) : (
                 !hasPrototypeItems ? (
+                    isImportPoolProject ? (
+                        <ImportPoolPlaceholder
+                            title="导入池中没有页面"
+                            description="从 HTML 导入的页面会暂存在这里，可删除或移动到其他项目。"
+                        />
+                    ) : (
                     <ProjectContentEmptyState
                         kind="prototype"
                         projectRuntimeStatus={projectRuntimeStatus}
-                        projectRuntimeStatusLoading={projectRuntimeStatusLoading}
                         onStartMakeProject={onStartMakeProject}
                         onCopyStartServerErrorPrompt={onCopyStartServerErrorPrompt}
                         startServerLoading={startServerLoading}
                         startServerError={startServerError}
                     />
+                    )
                 ) : (
                     <div className="flex flex-col items-center justify-center h-full text-muted-foreground">
                         <div className="text-center">

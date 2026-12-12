@@ -714,6 +714,72 @@ describe('make-server agent open API', () => {
     }
   });
 
+  it('opens Cursor directly when the installed build rejects the debugger launch', async () => {
+    const projectRoot = createTempRoot();
+    writeProjectMetadata(projectRoot);
+    const configuredPath = path.join(projectRoot, 'Cursor.exe');
+    writeFile(configuredPath, '');
+    openMakeAgentSurfaceProjectMock.mockImplementationOnce(async () => ({
+      ok: false,
+      code: 'host-launch-failed',
+      message: 'The host exited with code 1.',
+      provider: 'cursor',
+      targetPath: projectRoot,
+      appPath: configuredPath,
+    }));
+    coordinateDesktopIntegrationOpenMock.mockImplementationOnce(async (request, adapters) => {
+      const operation = await adapters.open('integrated');
+      return {
+        provider: request.provider,
+        status: 'opened',
+        mode: 'normal',
+        ...operation,
+      };
+    });
+    const server = await startTestServer(projectRoot, {
+      serverConfig: {
+        schemaVersion: 1,
+        toolOpenState: {
+          'ide:cursor': {
+            executablePath: configuredPath,
+          },
+        },
+      },
+    });
+
+    try {
+      const response = await fetch(`${server.origin}/api/desktop-integration/open`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          provider: 'cursor',
+          action: 'prepare',
+          projectId: 'agent-client',
+        }),
+      });
+      const body = await response.json();
+
+      expect(response.status).toBe(200);
+      expect(body).toMatchObject({
+        success: true,
+        provider: 'cursor',
+        status: 'opened',
+        notice: '已打开 Cursor。当前安装的 Cursor 不支持调试连接，Make 面板未能注入，项目已直接打开。',
+      });
+      expect(openMakeAgentSurfaceProjectMock).toHaveBeenCalledWith(expect.objectContaining({
+        provider: 'cursor',
+        appPath: configuredPath,
+      }));
+      expect(openMakeAgentProjectOnlyMock).toHaveBeenCalledWith(expect.objectContaining({
+        provider: 'cursor',
+        appPath: configuredPath,
+        targetPath: projectRoot,
+      }));
+    } finally {
+      await server.close();
+    }
+  });
+
   it('translates an isolated-client CDP timeout into actionable user guidance', async () => {
     const projectRoot = createTempRoot();
     writeProjectMetadata(projectRoot);

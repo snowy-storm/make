@@ -180,7 +180,7 @@ describe('ContentPanel make client project setup source', () => {
   it('does not show an import prototype action in the prototype toolbar', () => {
     const source = readContentPanelSource();
     const prototypeToolbarSource = source.slice(
-      source.indexOf("{!isSearchExpanded && activeTab === 'prototype' ? ("),
+      source.indexOf("{!isSearchExpanded && activeTab === 'prototype' && !isImportPoolActive ? ("),
       source.indexOf("{!isSearchExpanded && activeTab === 'assets' ? ("),
     );
 

@@ -88,6 +88,7 @@ interface UseIndexPageSidebarPropsBuilderParams {
             projectName?: string;
         }) => Promise<unknown>;
         loadProjects: () => void | Promise<void>;
+        reloadSidebarAssets?: () => void | Promise<void>;
         setCreateDialogVisible: Dispatch<SetStateAction<boolean>>;
         setInitialCreateDialogTab: Dispatch<SetStateAction<CreateDialogTab>>;
         handleTabChange: (tab: TabType) => void;
@@ -284,7 +285,12 @@ export function useIndexPageSidebarPropsBuilder({
                 resetToPrototypeStartView();
                 return result;
             },
-            onRefreshProjects: deps.loadProjects,
+            onRefreshProjects: async () => {
+                await Promise.resolve(deps.loadProjects());
+                if (deps.reloadSidebarAssets) {
+                    await Promise.resolve(deps.reloadSidebarAssets());
+                }
+            },
             onSidebarTreeChange: deps.resources.handleSidebarTreeChange,
             onSidebarTreePersist: deps.resources.handleSidebarTreePersist,
             handleVersionManagement: deps.resources.handleVersionManagement,

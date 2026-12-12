@@ -116,6 +116,31 @@ function copyDirectoryRecursive(source: string, target: string): void {
   }
 }
 
+function isActiveImportPoolStatus(status: ImportPoolPendingItem['status']): boolean {
+  return status === 'pending' || status === 'kept';
+}
+
+function findImportPoolItem(
+  index: ImportPoolIndex,
+  params: { importId?: string; outputRelativeDir?: string },
+): ImportPoolPendingItem | undefined {
+  const importId = String(params.importId || '').trim();
+  const outputRelativeDir = String(params.outputRelativeDir || '').trim().replace(/\\/gu, '/');
+  if (importId) {
+    return index.items.find((entry) => entry.importId === importId);
+  }
+  if (outputRelativeDir) {
+    return index.items.find((entry) => String(entry.outputRelativeDir || '').replace(/\\/gu, '/') === outputRelativeDir);
+  }
+  return undefined;
+}
+
+function assertActiveImportPoolItem(item: ImportPoolPendingItem): void {
+  if (!isActiveImportPoolStatus(item.status)) {
+    throw Object.assign(new Error('Import item is not in the pool'), { status: 409, code: 'IMPORT_NOT_IN_POOL' });
+  }
+}
+
 export function listPendingImportPoolItems(homeDir?: string): ImportPoolPendingItem[] {
   const poolRoot = getImportPoolRoot(homeDir);
   return readImportPoolIndex(poolRoot).items.filter((item) => item.status === 'pending');
@@ -123,6 +148,10 @@ export function listPendingImportPoolItems(homeDir?: string): ImportPoolPendingI
 
 export function listImportPoolItems(homeDir?: string): ImportPoolPendingItem[] {
   return readImportPoolIndex(getImportPoolRoot(homeDir)).items;
+}
+
+export function listActiveImportPoolItems(homeDir?: string): ImportPoolPendingItem[] {
+  return readImportPoolIndex(getImportPoolRoot(homeDir)).items.filter((item) => isActiveImportPoolStatus(item.status));
 }
 
 export async function ensureImportPoolProject(options: {
@@ -210,6 +239,7 @@ export async function prepareManualProjectRuntimesOnBoot(options: {
         : undefined,
   );
   const projects = registry.listProjects();
+  // User projects stay stopped. The import pool still runs its preview runtime so imported pages can be shown.
   await stopRegisteredMakeClientRuntimes(projects, {
     excludeProjectIds: [IMPORT_POOL_PROJECT_ID],
   });
@@ -222,7 +252,7 @@ export async function prepareManualProjectRuntimesOnBoot(options: {
     });
   } catch (error: any) {
     if (!options.quiet) {
-      console.warn(`Unable to ensure import pool runtime: ${error?.message || error}`);
+      console.warn(`Unable to ensure import pool project: ${error?.message || error}`);
     }
   }
 }
@@ -254,7 +284,7 @@ export function ingestChromeExportToImportPool(params: {
     outputRelativeDir,
     ...(params.sourceProjectRoot ? { sourceProjectRoot: path.resolve(params.sourceProjectRoot) } : {}),
     createdAt: nowIso(),
-    status: 'pending',
+    status: 'kept',
   };
 
   const index = readImportPoolIndex(poolRoot);
@@ -263,22 +293,30 @@ export function ingestChromeExportToImportPool(params: {
   return item;
 }
 
+function applyImportPoolDisplayName(item: ImportPoolPendingItem, displayName?: string): void {
+  const trimmed = String(displayName || '').trim();
+  if (!trimmed) return;
+  item.displayName = trimmed;
+  item.pageName = sanitizeSegment(trimmed, item.pageName || item.outputRelativeDir || 'import');
+}
+
 export function assignImportPoolItem(params: {
   homeDir?: string;
-  importId: string;
+  importId?: string;
+  outputRelativeDir?: string;
   targetProjectRoot: string;
   targetProjectId: string;
   keepInPool?: boolean;
+  displayName?: string;
 }): ImportPoolPendingItem {
   const poolRoot = getImportPoolRoot(params.homeDir);
   const index = readImportPoolIndex(poolRoot);
-  const item = index.items.find((entry) => entry.importId === params.importId);
+  const item = findImportPoolItem(index, params);
   if (!item) {
     throw Object.assign(new Error('Import item not found'), { status: 404, code: 'IMPORT_NOT_FOUND' });
   }
-  if (item.status !== 'pending') {
-    throw Object.assign(new Error('Import item is not pending'), { status: 409, code: 'IMPORT_NOT_PENDING' });
-  }
+  assertActiveImportPoolItem(item);
+  applyImportPoolDisplayName(item, params.displayName);
 
   if (params.keepInPool) {
     item.status = 'kept';
@@ -286,19 +324,91 @@ export function assignImportPoolItem(params: {
     return item;
   }
 
-  const sourceDir = path.join(getImportPoolInboxDir(poolRoot), item.outputRelativeDir);
+  const sourceRelativeDir = item.outputRelativeDir;
+  const sourceDir = path.join(getImportPoolInboxDir(poolRoot), sourceRelativeDir);
   if (!fs.existsSync(sourceDir)) {
     throw Object.assign(new Error('Import payload missing on disk'), { status: 404, code: 'IMPORT_PAYLOAD_MISSING' });
   }
 
+  const preferredTargetName = item.displayName || item.pageName || sourceRelativeDir;
   const targetPrototypes = path.join(path.resolve(params.targetProjectRoot), 'src', 'prototypes');
-  const targetRelative = allocateUniqueRelativeDir(targetPrototypes, item.outputRelativeDir);
+  const targetRelative = allocateUniqueRelativeDir(targetPrototypes, preferredTargetName);
   const targetDir = path.join(targetPrototypes, targetRelative);
 
   copyDirectoryRecursive(sourceDir, targetDir);
+  fs.rmSync(sourceDir, { recursive: true, force: true });
+
   item.status = 'assigned';
   item.assignedProjectId = params.targetProjectId;
   item.outputRelativeDir = targetRelative;
+  writeImportPoolIndex(poolRoot, index);
+  return item;
+}
+
+export function renameImportPoolItem(params: {
+  homeDir?: string;
+  importId?: string;
+  outputRelativeDir?: string;
+  displayName: string;
+  renameDirectory?: boolean;
+}): ImportPoolPendingItem {
+  const displayName = String(params.displayName || '').trim();
+  if (!displayName) {
+    throw Object.assign(new Error('Missing displayName'), { status: 400, code: 'IMPORT_RENAME_INVALID' });
+  }
+
+  const poolRoot = getImportPoolRoot(params.homeDir);
+  const index = readImportPoolIndex(poolRoot);
+  const item = findImportPoolItem(index, params);
+  if (!item) {
+    throw Object.assign(new Error('Import item not found'), { status: 404, code: 'IMPORT_NOT_FOUND' });
+  }
+  assertActiveImportPoolItem(item);
+
+  applyImportPoolDisplayName(item, displayName);
+
+  const shouldRenameDirectory = params.renameDirectory !== false;
+  if (shouldRenameDirectory) {
+    const inbox = getImportPoolInboxDir(poolRoot);
+    const currentRelative = item.outputRelativeDir;
+    const currentDir = path.join(inbox, currentRelative);
+    const preferred = sanitizeSegment(displayName, currentRelative || 'import');
+    if (preferred !== currentRelative) {
+      if (!fs.existsSync(currentDir)) {
+        throw Object.assign(new Error('Import payload missing on disk'), { status: 404, code: 'IMPORT_PAYLOAD_MISSING' });
+      }
+      const preferredPath = path.join(inbox, preferred);
+      const nextRelative = fs.existsSync(preferredPath)
+        ? allocateUniqueRelativeDir(inbox, preferred)
+        : preferred;
+      fs.renameSync(currentDir, path.join(inbox, nextRelative));
+      item.outputRelativeDir = nextRelative;
+    }
+  }
+
+  writeImportPoolIndex(poolRoot, index);
+  return item;
+}
+
+export function deleteImportPoolItem(params: {
+  homeDir?: string;
+  importId?: string;
+  outputRelativeDir?: string;
+}): ImportPoolPendingItem {
+  const poolRoot = getImportPoolRoot(params.homeDir);
+  const index = readImportPoolIndex(poolRoot);
+  const item = findImportPoolItem(index, params);
+  if (!item) {
+    throw Object.assign(new Error('Import item not found'), { status: 404, code: 'IMPORT_NOT_FOUND' });
+  }
+  assertActiveImportPoolItem(item);
+
+  const sourceDir = path.join(getImportPoolInboxDir(poolRoot), item.outputRelativeDir);
+  if (fs.existsSync(sourceDir)) {
+    fs.rmSync(sourceDir, { recursive: true, force: true });
+  }
+
+  index.items = index.items.filter((entry) => entry.importId !== item.importId);
   writeImportPoolIndex(poolRoot, index);
   return item;
 }

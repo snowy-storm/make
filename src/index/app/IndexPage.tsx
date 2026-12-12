@@ -10,7 +10,7 @@ import { useOpenCodeBridgeSync } from '../hooks/useOpenCodeBridgeSync';
 import { resolveOpenCodeCanvasAnnotationContext, resolveOpenCodeCurrentFilePath } from '../hooks/openCodeBridgeContext';
 import type { CanvasElementContextInfo } from '../components/content/canvas-embeds/AnnotationOverlay';
 import IndexPageLayout from '../components/app/IndexPageLayout';
-import { ImportPoolAssignDialog } from '../components/dialogs/ImportPoolAssignDialog';
+import { ImportPoolSync, isImportPoolProjectId } from '../domains/import-pool';
 import type { SettingsDialogAIContext, SettingsDialogInitialTab } from '../components/SettingsDialog';
 import type {
     ResourceSection,
@@ -2057,19 +2057,22 @@ export default function IndexPage({
         viewMode,
     });
 
-    const handleStartCurrentProjectServer = async () => {
+    const handleStartCurrentProjectServer = async (options?: { quiet?: boolean }) => {
         if (startServerLoading) {
             return;
         }
+        const quiet = options?.quiet === true;
         setPendingReturnTarget((previous) => previous ?? getCurrentReturnTarget());
         setStartServerError('');
         setStartServerErrorPrompt('');
         setStartServerLoading(true);
-        const hide = messageApi.loading('正在启动客户端...', 0);
+        const hide = quiet ? null : messageApi.loading('正在启动客户端...', 0);
         try {
             const payload = await workspace.startActiveProjectServer();
             setStartServerErrorPrompt('');
-            messageApi.success(payload?.reused ? '客户端已在运行' : '客户端已启动');
+            if (!quiet) {
+                messageApi.success(payload?.reused ? '客户端已在运行' : '客户端已启动');
+            }
         } catch (error: any) {
             const message = error?.message || '启动客户端失败';
             const diagnostic = error?.diagnostic || error;
@@ -2079,12 +2082,46 @@ export default function IndexPage({
                 displayMessage: message,
                 currentUrl: typeof window !== 'undefined' ? window.location.href : '',
             }));
-            messageApi.error(message);
+            if (!quiet) {
+                messageApi.error(message);
+            }
         } finally {
-            hide();
+            hide?.();
             setStartServerLoading(false);
         }
     };
+
+    const importPoolPreviewStartRef = useRef('');
+    useEffect(() => {
+        const projectId = workspace.activeProjectId || '';
+        if (!isImportPoolProjectId(projectId)) {
+            importPoolPreviewStartRef.current = '';
+            return;
+        }
+        const pageCount = workspace.data?.prototypes?.length ?? 0;
+        if (pageCount === 0) {
+            importPoolPreviewStartRef.current = '';
+            return;
+        }
+        if (workspace.projectRuntimeStatusLoading || startServerLoading) {
+            return;
+        }
+        if (workspace.projectRuntimeStatus?.running === true) {
+            importPoolPreviewStartRef.current = '';
+            return;
+        }
+        if (importPoolPreviewStartRef.current === projectId) {
+            return;
+        }
+        importPoolPreviewStartRef.current = projectId;
+        void handleStartCurrentProjectServer({ quiet: true });
+    }, [
+        startServerLoading,
+        workspace.activeProjectId,
+        workspace.data?.prototypes?.length,
+        workspace.projectRuntimeStatus?.running,
+        workspace.projectRuntimeStatusLoading,
+    ]);
 
     const handleCopyStartServerErrorPrompt = useCallback(async () => {
         const fallbackPrompt = startServerError
@@ -2610,6 +2647,7 @@ export default function IndexPage({
             cloneMakeProject: workspace.cloneMakeProject,
             copyMakeProject: workspace.copyMakeProject,
             loadProjects: workspace.loadProjects,
+            reloadSidebarAssets: workspace.reloadSidebarAssets,
             setCreateDialogVisible,
             setInitialCreateDialogTab,
             handleTabChange: selection.handleTabChange,
@@ -3040,12 +3078,8 @@ export default function IndexPage({
                 dialogsProps={dialogsProps}
                 mobileProps={mobileProps}
             />
-            <ImportPoolAssignDialog
-                projects={(workspace.projects || []).map((project) => ({
-                    id: project.id,
-                    name: project.name || project.id,
-                }))}
-                onAssigned={() => {
+            <ImportPoolSync
+                onPoolChanged={() => {
                     void workspace.loadProjects();
                     void workspace.reloadSidebarAssets();
                 }}

@@ -25,6 +25,7 @@ import {
     type SidebarTab,
 } from '../../../app/index-page.helpers';
 import { formatMakeClientProjectError } from '../../../utils/projectSetupErrors';
+import { isImportPoolProject } from '../../import-pool';
 
 interface MessageApi {
     error: (content: string) => void;
@@ -162,6 +163,11 @@ export function useWorkspaceNavigationController({ messageApi }: UseWorkspaceNav
     const [projectCapabilities, setProjectCapabilities] = useState<ProjectCapabilities>(DEFAULT_PROJECT_CAPABILITIES);
     const [projectRuntimeStatus, setProjectRuntimeStatus] = useState<ProjectRuntimeStatus | null>(null);
     const [projectRuntimeStatusLoading, setProjectRuntimeStatusLoading] = useState(false);
+    const projectRuntimeStatusRef = useRef<ProjectRuntimeStatus | null>(null);
+    const rememberProjectRuntimeStatus = useCallback((status: ProjectRuntimeStatus | null) => {
+        projectRuntimeStatusRef.current = status;
+        setProjectRuntimeStatus(status);
+    }, []);
     const [resourceOrders, setResourceOrders] = useState<{ themes: string[]; data: string[]; templates: string[] }>({
         themes: [],
         data: [],
@@ -263,15 +269,30 @@ export function useWorkspaceNavigationController({ messageApi }: UseWorkspaceNav
         }
         setProjects(payload.projects);
         setActiveProjectId(requestedProjectExists ? requestedProjectId : payload.activeProjectId);
+        const nextProjectId = requestedProjectExists ? requestedProjectId : payload.activeProjectId;
+        const nextProject = payload.projects.find((project) => project.id === nextProjectId) || null;
+        if (nextProject?.runtimeStatus) {
+            rememberProjectRuntimeStatus(nextProject.runtimeStatus);
+        }
         setProjectSetupRequired(payload.projects.length === 0);
         projectSetupRequiredRef.current = payload.projects.length === 0;
         return payload;
-    }, [messageApi]);
+    }, [messageApi, rememberProjectRuntimeStatus]);
 
-    const probeProjectRuntimeStatus = useCallback(async (projectId: string | null): Promise<ProjectRuntimeStatus | null> => {
+    const probeProjectRuntimeStatus = useCallback(async (
+        projectId: string | null,
+        options?: { force?: boolean },
+    ): Promise<ProjectRuntimeStatus | null> => {
         if (!projectId) {
-            setProjectRuntimeStatus(null);
+            rememberProjectRuntimeStatus(null);
             return null;
+        }
+        const knownStatus = projectRuntimeStatusRef.current;
+        const alreadyStopped = knownStatus?.projectId === projectId
+            && knownStatus.makeClient === true
+            && knownStatus.running !== true;
+        if (alreadyStopped && !options?.force) {
+            return knownStatus;
         }
         setProjectRuntimeStatusLoading(true);
         try {
@@ -281,7 +302,7 @@ export function useWorkspaceNavigationController({ messageApi }: UseWorkspaceNav
                 throw new Error(payload?.error || '检测 Make 客户端状态失败');
             }
             const normalized = normalizeProjectRuntimeStatusPayload(payload, projectId);
-            setProjectRuntimeStatus(normalized);
+            rememberProjectRuntimeStatus(normalized);
             return normalized;
         } catch (error) {
             const fallback = normalizeProjectRuntimeStatusPayload({
@@ -290,17 +311,17 @@ export function useWorkspaceNavigationController({ messageApi }: UseWorkspaceNav
                 running: false,
                 reason: 'status-unavailable',
             }, projectId);
-            setProjectRuntimeStatus(fallback);
+            rememberProjectRuntimeStatus(fallback);
             return fallback;
         } finally {
             setProjectRuntimeStatusLoading(false);
         }
-    }, []);
+    }, [rememberProjectRuntimeStatus]);
 
     const loadProjectResourcesFor = useCallback(async (projectId: string | null): Promise<boolean> => {
         if (!projectId) {
             setProjectCapabilities(DEFAULT_PROJECT_CAPABILITIES);
-            setProjectRuntimeStatus(null);
+            rememberProjectRuntimeStatus(null);
             setProjectAccessDeniedReason('');
             projectAccessDeniedRef.current = false;
             return false;
@@ -321,12 +342,18 @@ export function useWorkspaceNavigationController({ messageApi }: UseWorkspaceNav
             setProjectAccessDeniedReason('当前项目未开启局域网访问');
             messageApi.error('当前项目未开启局域网访问');
             setProjectCapabilities(bundle.capabilities);
-            setProjectRuntimeStatus(null);
+            rememberProjectRuntimeStatus(null);
             projectResourcesLoadedRef.current = false;
             return false;
         }
         applyProjectResourceBundle(bundle);
-        void probeProjectRuntimeStatus(projectId);
+        const knownStatus = projectRuntimeStatusRef.current;
+        const projectAlreadyStopped = knownStatus?.projectId === projectId
+            && knownStatus.makeClient === true
+            && knownStatus.running !== true;
+        if (!projectAlreadyStopped) {
+            void probeProjectRuntimeStatus(projectId);
+        }
         projectResourcesLoadedRef.current = true;
         setSidebarAssetsLoaded(true);
         return true;
@@ -337,7 +364,7 @@ export function useWorkspaceNavigationController({ messageApi }: UseWorkspaceNav
         const requestedProjectId = initialProjectIdRef.current;
         if (projectList.projects.length === 0) {
             setProjectCapabilities(DEFAULT_PROJECT_CAPABILITIES);
-            setProjectRuntimeStatus(null);
+            rememberProjectRuntimeStatus(null);
             setProjectAccessDeniedReason('');
             projectResourcesLoadedRef.current = false;
             return false;
@@ -393,7 +420,7 @@ export function useWorkspaceNavigationController({ messageApi }: UseWorkspaceNav
         projectResourcesLoadedRef.current = false;
         setSidebarAssetsLoaded(false);
         setProjectCapabilities(DEFAULT_PROJECT_CAPABILITIES);
-        setProjectRuntimeStatus(null);
+        rememberProjectRuntimeStatus(null);
         setProjectAccessDeniedReason('');
         projectAccessDeniedRef.current = false;
         setSidebarTrees({
@@ -426,7 +453,7 @@ export function useWorkspaceNavigationController({ messageApi }: UseWorkspaceNav
         }
         const payload = await ensureProjectDevServer(activeProjectId);
         await loadProjectResourcesFor(activeProjectId);
-        await probeProjectRuntimeStatus(activeProjectId);
+        await probeProjectRuntimeStatus(activeProjectId, { force: true });
         return payload;
     }, [activeProjectId, ensureProjectDevServer, loadProjectResourcesFor, probeProjectRuntimeStatus]);
 
@@ -471,7 +498,7 @@ export function useWorkspaceNavigationController({ messageApi }: UseWorkspaceNav
             return;
         }
         const target = projects.find((project) => project.id === normalizedProjectId);
-        if (target?.systemKind === 'import-pool' || target?.deletable === false) {
+        if (isImportPoolProject(target) || target?.deletable === false) {
             throw new Error('导入池为系统项目，不能删除');
         }
         const wasActiveProject = normalizedProjectId === activeProjectId;
@@ -489,7 +516,7 @@ export function useWorkspaceNavigationController({ messageApi }: UseWorkspaceNav
             resetProjectScopedState();
             if (!projectList.activeProjectId) {
                 setProjectCapabilities(DEFAULT_PROJECT_CAPABILITIES);
-                setProjectRuntimeStatus(null);
+                rememberProjectRuntimeStatus(null);
                 return;
             }
             setLoading(true);
@@ -513,7 +540,7 @@ export function useWorkspaceNavigationController({ messageApi }: UseWorkspaceNav
         const payload = await ensureProjectDevServer(normalizedProjectId);
         await loadProjects();
         if (normalizedProjectId === activeProjectId) {
-            await probeProjectRuntimeStatus(normalizedProjectId);
+            await probeProjectRuntimeStatus(normalizedProjectId, { force: true });
         }
         return payload;
     }, [activeProjectId, ensureProjectDevServer, loadProjects, probeProjectRuntimeStatus]);
@@ -534,7 +561,7 @@ export function useWorkspaceNavigationController({ messageApi }: UseWorkspaceNav
         }
         await loadProjects();
         if (normalizedProjectId === activeProjectId) {
-            await probeProjectRuntimeStatus(normalizedProjectId);
+            await probeProjectRuntimeStatus(normalizedProjectId, { force: true });
         }
     }, [activeProjectId, loadProjects, probeProjectRuntimeStatus]);
 
@@ -891,7 +918,7 @@ export function useWorkspaceNavigationController({ messageApi }: UseWorkspaceNav
         projectAccessDeniedReason,
         setProjectCapabilities,
         projectRuntimeStatus,
-        setProjectRuntimeStatus,
+        setProjectRuntimeStatus: rememberProjectRuntimeStatus,
         projectRuntimeStatusLoading,
         probeProjectRuntimeStatus,
         searchText,

@@ -194,6 +194,11 @@ describe('useWorkspaceNavigationController source', () => {
   it('exposes an action to start the active project server without switching projects', () => {
     const source = readFileSync(resolve(__dirname, './useWorkspaceNavigationController.ts'), 'utf8');
 
+    expect(source).toContain('const projectAlreadyStopped = knownStatus?.projectId === projectId');
+    expect(source).toContain('if (!projectAlreadyStopped) {');
+    expect(source).toContain('if (alreadyStopped && !options?.force)');
+    expect(source).toContain('setProjectRuntimeStatus(status);');
+    expect(source).toContain('probeProjectRuntimeStatus(activeProjectId, { force: true })');
     expect(source).toContain('const startActiveProjectServer = useCallback');
     expect(source).toContain("throw new Error('请先选择项目')");
     expect(source).toContain('await ensureProjectDevServer(activeProjectId);');

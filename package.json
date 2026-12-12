@@ -1,17 +1,17 @@
 {
   "name": "@axhub/make",
-  "version": "0.6.22",
-  "description": "Axhub Make management server and admin UI",
+  "version": "0.1.1",
+  "description": "从 Axhub Make 改进而来的个人版本，用来做自己的个性化设置。",
   "private": true,
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/lintendo/Axhub-Make.git"
+    "url": "git+https://github.com/snowy-storm/make.git"
   },
   "bugs": {
-    "url": "https://github.com/lintendo/Axhub-Make/issues"
+    "url": "https://github.com/snowy-storm/make/issues"
   },
-  "homepage": "https://github.com/lintendo/Axhub-Make#readme",
+  "homepage": "https://github.com/snowy-storm/make#readme",
   "type": "module",
   "bin": {
     "make": "./bin/cli.mjs",
@@ -51,7 +51,7 @@
     "github:test": "pnpm github:community:test && pnpm github:automation:test",
     "vendor:sync": "node scripts/sync-vendor-package.mjs",
     "dev": "pnpm --filter @axhub/make-client dev",
-    "server:dev": "pnpm vendor:sync && tsx watch --ignore './src/index/**' --ignore './dist/**' --ignore './vendor/**' --ignore './src/dev-template/**' --ignore './src/spec-template/**' --ignore './src/canvas-template/**' --ignore './src/html-template/**' --ignore './*.timestamp-*' src/server/cli.ts -- --dev",
+    "server:dev": "pnpm vendor:sync && node scripts/dev-server.mjs",
     "make-server:dev": "pnpm server:dev",
     "server:dev:local-axhub": "pnpm server:dev -- --axhub-online-base-url http://127.0.0.1:3001",
     "server:dev:online-axhub": "pnpm server:dev -- --axhub-online-base-url https://axhub.im",

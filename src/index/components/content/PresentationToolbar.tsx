@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { ItemData, ViewMode } from '../../types';
 import type { AnnotationDocumentDirectoryNode } from '../../types';
 import type { DataTableResourceItem, ThemeResourceItem } from '../../domains/resources/resource.types';
+import { isImportPoolProjectId } from '../../domains/import-pool';
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -466,6 +467,7 @@ export default function PresentationToolbar({
     const toolbarPillButtonClass = "ax-presentation-toolbar-compact-button h-8 rounded-md px-3 gap-1.5 text-[12px] font-medium [&_svg]:h-4 [&_svg]:w-4";
 
     const isPreviewContent = contentMode === 'preview';
+    const isImportPoolToolbar = isImportPoolProjectId(activeProjectId);
     const currentRuntimeExportResource = contentMode === 'theme' ? selectedTheme : selectedItem;
     const showMakeExportEntry = isPreviewContent && viewMode === 'demo'
         && Boolean(selectedItem);
@@ -1419,7 +1421,7 @@ export default function PresentationToolbar({
                 {isDocumentCommentActive ? quickEditLocalSaveStatus : null}
             </div>
         )
-        : resourceActionButtons ?? (isPreviewContent ? previewActionButtons : null);
+        : resourceActionButtons ?? (isPreviewContent && !isImportPoolToolbar ? previewActionButtons : null);
 
     const [deviceMenuOpen, setDeviceMenuOpen] = React.useState(false);
     const [customWidthDraft, setCustomWidthDraft] = React.useState('');
@@ -1604,7 +1606,7 @@ export default function PresentationToolbar({
         )
     ) : null;
 
-    const showExportMenuButton = ((isPreviewContent && viewMode === 'demo') || contentMode === 'theme') && (Boolean(selectedItem) || Boolean(selectedTheme));
+    const showExportMenuButton = !isImportPoolToolbar && ((isPreviewContent && viewMode === 'demo') || contentMode === 'theme') && (Boolean(selectedItem) || Boolean(selectedTheme));
     const canCopyCurrentScreenshot = ((isPreviewContent && viewMode === 'demo') || contentMode === 'theme')
         && Boolean(currentRuntimeExportResource);
     const exportMenuButton = (
@@ -1808,7 +1810,7 @@ export default function PresentationToolbar({
 
             {/* Right: Export */}
             <div className="flex items-center justify-end gap-1.5 z-10">
-                {contentMode === 'preview' && viewMode === 'demo' ? (
+                {contentMode === 'preview' && viewMode === 'demo' && !isImportPoolToolbar ? (
                     <PrototypeVersionPopover
                         projectId={activeProjectId || ''}
                         item={selectedItem}

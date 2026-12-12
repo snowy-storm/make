@@ -474,8 +474,8 @@ describe('IndexPage source', () => {
   it('builds and exposes a copyable AI prompt for current project startup failures', () => {
     const source = readFileSync(resolve(__dirname, './IndexPage.tsx'), 'utf8');
     const startHandlerSource = source.slice(
-      source.indexOf('const handleStartCurrentProjectServer = async () => {'),
-      source.indexOf('const handleOpenCanvasInIDE = useCallback', source.indexOf('const handleStartCurrentProjectServer = async () => {')),
+      source.indexOf('const handleStartCurrentProjectServer = async (options?: { quiet?: boolean }) => {'),
+      source.indexOf('const handleOpenCanvasInIDE = useCallback', source.indexOf('const handleStartCurrentProjectServer = async (options?: { quiet?: boolean }) => {')),
     );
     const presentationBuilderCall = source.slice(
       source.indexOf('const presentationAreaProps = useIndexPagePresentationPropsBuilder'),

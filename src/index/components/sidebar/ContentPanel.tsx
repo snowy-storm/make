@@ -39,6 +39,7 @@ import {
     RefreshCw,
     MessageSquare,
     SlidersHorizontal,
+    FolderInput,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
@@ -75,6 +76,14 @@ import type { ThemeResourceItem } from '../../domains/resources/resource.types';
 import OpenInDropdown from './OpenInDropdown';
 import { AiStrategyTemplatesDialog } from '../dialogs/AiStrategyTemplatesDialog';
 import type { ProjectListItem, ResourceWriteCapabilities } from '../../services/projectResources';
+import {
+    ImportPoolMoveDialog,
+    ImportPoolPlaceholder,
+    applyImportPoolSidebarRules,
+    deleteImportPoolPage,
+    isImportPoolProject,
+    renameImportPoolPage,
+} from '../../domains/import-pool';
 import { getPrototypeLocalBasePath, hasExplicitLocalPath } from '../../utils/localPath';
 import { ASSISTANT_CONTEXT_DRAG_MIME, buildAssistantContextDragPayload } from '../../domains/assistant/assistantContextDrag';
 import { buildAssistantContextItemsFromResource } from '../../domains/assistant/assistantContextPayload';
@@ -1815,6 +1824,7 @@ export default function ContentPanel({
     const [deletingProjectId, setDeletingProjectId] = useState<string | null>(null);
     const [startingProjectId, setStartingProjectId] = useState<string | null>(null);
     const [stoppingProjectId, setStoppingProjectId] = useState<string | null>(null);
+    const [moveImportItem, setMoveImportItem] = useState<ItemData | null>(null);
     const [aiStrategyTemplatesOpen, setAiStrategyTemplatesOpen] = useState(false);
     const [isAddingProject, setIsAddingProject] = useState(false);
     const [isCreatingBlankProject, setIsCreatingBlankProject] = useState(false);
@@ -2208,9 +2218,26 @@ export default function ContentPanel({
         }
     };
 
+    const activeProject = useMemo(
+        () => projects.find((project) => project.id === activeProjectId) || null,
+        [activeProjectId, projects],
+    );
+    const isImportPoolActive = isImportPoolProject(activeProject);
+
+    useEffect(() => {
+        if (isImportPoolActive && activeTab !== 'prototype') {
+            onTabChange('prototype');
+        }
+    }, [activeTab, isImportPoolActive, onTabChange]);
+
     const handleProjectStart = async (projectId: string) => {
         const normalizedProjectId = projectId.trim();
         if (!normalizedProjectId || startingProjectId || stoppingProjectId) {
+            return;
+        }
+        const target = projects.find((project) => project.id === normalizedProjectId);
+        if (isImportPoolProject(target)) {
+            toast.message('导入池是中转站，无需启动客户端');
             return;
         }
         setStartingProjectId(normalizedProjectId);
@@ -2221,6 +2248,24 @@ export default function ContentPanel({
             toast.error(error?.message || '启动客户端失败');
         } finally {
             setStartingProjectId(null);
+        }
+    };
+
+    const openMoveImportDialog = (item: ItemData) => {
+        setMoveImportItem(item);
+    };
+
+    const handleImportPoolDelete = async (item: ItemData) => {
+        const label = item.displayName || item.name;
+        if (!window.confirm(`确定从导入池删除「${label}」？此操作不可恢复。`)) {
+            return;
+        }
+        try {
+            await deleteImportPoolPage(item.name);
+            toast.success('已从导入池删除');
+            await Promise.resolve(onRefreshProjects());
+        } catch (error: any) {
+            toast.error(error?.message || '删除失败');
         }
     };
 
@@ -2407,6 +2452,17 @@ export default function ContentPanel({
             handleItemRenameCancel();
             return;
         }
+        if (isImportPoolActive) {
+            try {
+                await renameImportPoolPage(item.name, nextTitle);
+                toast.success('已重命名');
+                handleItemRenameCancel();
+                await Promise.resolve(onRefreshProjects());
+            } catch (error: any) {
+                toast.error(error?.message || '重命名失败');
+            }
+            return;
+        }
         await Promise.resolve(handleRenameItem(item, nextTitle));
         handleItemRenameCancel();
     };
@@ -2524,13 +2580,21 @@ export default function ContentPanel({
         const canDownloadDesignZip = isThemeItem && showLocalPathActions && Boolean(handleDownloadThemeZip);
         const canUseLocalFileOperation = !isPrototypeItem || showLocalPathActions;
         const canRenameItem = canUseLocalFileOperation;
-        const canDuplicateItem = isDocItem
-            ? resourceWriteCapabilities.docCreate
-            : isPrototypeItem
-                ? resourceWriteCapabilities.prototypeCreate && showLocalPathActions
-                : true;
-        const canDeleteItem = canUseLocalFileOperation;
-        const showVersionAction = !isPrototypeItem && showLocalPathActions && !isDocItem;
+        const importPoolSidebarRules = applyImportPoolSidebarRules(isImportPoolActive, isPrototypeItem, {
+            canDuplicateItem: isDocItem
+                ? resourceWriteCapabilities.docCreate
+                : isPrototypeItem
+                    ? resourceWriteCapabilities.prototypeCreate && showLocalPathActions
+                    : true,
+            canDeleteItem: canUseLocalFileOperation,
+            showVersionAction: !isPrototypeItem && showLocalPathActions && !isDocItem,
+            showPublishAction: isPrototypeItem && Boolean(onOpenLocalPublishDialog),
+        });
+        const canDuplicateItem = importPoolSidebarRules.canDuplicateItem;
+        const canDeleteItem = importPoolSidebarRules.canDeleteItem;
+        const canMoveImportItem = importPoolSidebarRules.canMoveImportItem;
+        const showVersionAction = importPoolSidebarRules.showVersionAction;
+        const showPublishAction = importPoolSidebarRules.showPublishAction;
         const stopRowActivation = (event: { stopPropagation: () => void }) => {
             event.stopPropagation();
         };
@@ -2563,6 +2627,12 @@ export default function ContentPanel({
                     <DropdownMenuItem onClick={() => startItemRename(itemNodeId, node?.title || item.displayName || item.name)}>
                         <Pencil className="mr-2 h-4 w-4" />
                         重命名
+                    </DropdownMenuItem>
+                ) : null}
+                {canMoveImportItem ? (
+                    <DropdownMenuItem onClick={() => openMoveImportDialog(item)}>
+                        <FolderInput className="mr-2 h-4 w-4" />
+                        移动到项目
                     </DropdownMenuItem>
                 ) : null}
                 {canDuplicateItem ? (
@@ -2610,7 +2680,7 @@ export default function ContentPanel({
                         </DropdownMenuItem>
                     </>
                 ) : null}
-                {isPrototypeItem && onOpenLocalPublishDialog ? (
+                {showPublishAction ? (
                     <DropdownMenuSub>
                         <DropdownMenuSubTrigger className="gap-2">
                             <Globe className="mr-2 h-4 w-4" />
@@ -2620,11 +2690,11 @@ export default function ContentPanel({
                             <DropdownMenuLabel className="px-2 py-1 text-[11px] font-normal text-muted-foreground">
                                 发布
                             </DropdownMenuLabel>
-                            <DropdownMenuItem onClick={() => onOpenLocalPublishDialog('html', localPublishTargetPath)}>
+                            <DropdownMenuItem onClick={() => onOpenLocalPublishDialog?.('html', localPublishTargetPath)}>
                                 <Globe className="mr-2 h-4 w-4" />
                                 发布当前版本原型
                             </DropdownMenuItem>
-                            <DropdownMenuItem onClick={() => onOpenLocalPublishDialog('realtime', localPublishTargetPath)}>
+                            <DropdownMenuItem onClick={() => onOpenLocalPublishDialog?.('realtime', localPublishTargetPath)}>
                                 <MessageSquare className="mr-2 h-4 w-4" />
                                 发布实时原型
                             </DropdownMenuItem>
@@ -2635,7 +2705,13 @@ export default function ContentPanel({
                     <>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem
-                            onClick={() => handleDeleteItem(item)}
+                            onClick={() => {
+                                if (isImportPoolActive) {
+                                    void handleImportPoolDelete(item);
+                                    return;
+                                }
+                                handleDeleteItem(item);
+                            }}
                             className="text-destructive focus:text-destructive"
                         >
                             <Trash2 className="mr-2 h-4 w-4" />
@@ -2995,6 +3071,16 @@ export default function ContentPanel({
             return <div className="py-8 text-center text-[12px] text-muted-foreground">加载中...</div>;
         }
         if (displayTree.length === 0) {
+            if (isImportPoolActive && dataTab === 'prototypes' && !searchText.trim()) {
+                return (
+                    <div className="flex h-[min(640px,70vh)] w-full">
+                        <ImportPoolPlaceholder
+                            title="导入池中没有页面"
+                            description="从 HTML 导入的页面会暂存在这里，可删除或移动到其他项目。"
+                        />
+                    </div>
+                );
+            }
             if (dataTab === 'themes' && !searchText.trim()) {
                 return (
                     <div className="px-4 py-8 text-center text-[12px] leading-5 text-muted-foreground">
@@ -3208,7 +3294,7 @@ export default function ContentPanel({
                                             const starting = project.id === startingProjectId;
                                             const stopping = project.id === stoppingProjectId;
                                             const running = project.runtimeStatus?.running === true;
-                                            const canDelete = project.systemKind !== 'import-pool' && project.deletable !== false;
+                                            const canDelete = !isImportPoolProject(project) && project.deletable !== false;
                                             const displayRoot = formatProjectRootDisplayPath(project.root);
                                             const projectActionBusy = Boolean(switchingProjectId || deletingProjectId || startingProjectId || stoppingProjectId);
                                             return (
@@ -3227,7 +3313,7 @@ export default function ContentPanel({
                                                     <span className="flex min-w-0 flex-1 flex-col gap-0.5">
                                                         <span className="flex max-w-full min-w-0 items-center gap-1.5">
                                                             <span className="min-w-0 truncate text-[13px] font-medium">{project.name || UNTITLED_PROJECT_LABEL}</span>
-                                                            {project.systemKind === 'import-pool' ? (
+                                                            {isImportPoolProject(project) ? (
                                                                 <span className="shrink-0 rounded border border-border bg-muted px-1.5 py-0.5 text-[10px] font-medium leading-none text-muted-foreground">
                                                                     系统
                                                                 </span>
@@ -3240,7 +3326,7 @@ export default function ContentPanel({
                                                         </span>
                                                         <span className="max-w-full truncate text-[11px] text-muted-foreground" title={project.root}>{displayRoot}</span>
                                                     </span>
-                                                    {running ? (
+                                                    {isImportPoolProject(project) ? null : running ? (
                                                         <Button
                                                             type="button"
                                                             variant="ghost"
@@ -3327,6 +3413,7 @@ export default function ContentPanel({
                     )}
                 </div>
 
+                {isImportPoolActive ? null : (
                 <div className="px-2 pb-2">
                     <ToggleGroup
                         type="single"
@@ -3354,6 +3441,7 @@ export default function ContentPanel({
                         </ToggleGroupItem>
                     </ToggleGroup>
                 </div>
+                )}
 
                 <div className="flex items-center gap-1 px-2 pb-2">
                     <div className={cn('relative flex items-center transition-all duration-300', isSearchExpanded ? 'flex-1' : 'w-auto')}>
@@ -3383,7 +3471,7 @@ export default function ContentPanel({
                         )}
                     </div>
 
-                    {!isSearchExpanded && activeTab === 'prototype' ? (
+                    {!isSearchExpanded && activeTab === 'prototype' && !isImportPoolActive ? (
                         <>
                             <div className="flex-1" />
                             <TooltipProvider>
@@ -3571,6 +3659,16 @@ export default function ContentPanel({
                     ) : null}
                 </div>
         </div>
+        <ImportPoolMoveDialog
+            page={moveImportItem}
+            projects={projects}
+            activeProjectId={activeProjectId}
+            onClose={() => setMoveImportItem(null)}
+            onMoved={async () => {
+                setMoveImportItem(null);
+                await Promise.resolve(onRefreshProjects());
+            }}
+        />
         <ProjectSetupDialog
             open={projectSetupOpen}
             initialMode={projectSetupInitialMode}

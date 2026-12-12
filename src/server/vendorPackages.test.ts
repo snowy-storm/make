@@ -53,11 +53,14 @@ describe('make-server vendor packages', () => {
     expect(packageJson.files).toContain('vendor/agent-surface/dist/**');
     expect(packageJson.scripts?.['vendor:sync']).toBe('node scripts/sync-vendor-package.mjs');
     expect(packageJson.scripts?.dev).toBe('pnpm --filter @axhub/make-client dev');
-    expect(packageJson.scripts?.['server:dev']).toContain('pnpm vendor:sync &&');
+    expect(packageJson.scripts?.['server:dev']).toBe('pnpm vendor:sync && node scripts/dev-server.mjs');
     expect(packageJson.scripts?.['server:dev']).not.toContain('AXHUB_ONLINE_BASE_URL=');
-    expect(packageJson.scripts?.['server:dev']).toContain("--ignore './vendor/**'");
-    expect(packageJson.scripts?.['server:dev']).toContain('src/server/cli.ts -- --dev');
-    expect(packageJson.scripts?.['server:dev']).not.toContain('./client');
+    const devServerScript = fs.readFileSync(path.join(appRoot, 'scripts/dev-server.mjs'), 'utf8');
+    expect(devServerScript).toContain("'vendor/**'");
+    expect(devServerScript).toContain("'**/*.timestamp-*'");
+    expect(devServerScript).toContain("'src/server/cli.ts'");
+    expect(devServerScript).toContain("'--dev'");
+    expect(devServerScript).not.toContain('./client');
     expect(packageJson.scripts?.['make-server:dev']).toBe('pnpm server:dev');
     expect(packageJson.scripts?.['server:dev:local-axhub']).toBe('pnpm server:dev -- --axhub-online-base-url http://127.0.0.1:3001');
     expect(packageJson.scripts?.['server:dev:online-axhub']).toBe('pnpm server:dev -- --axhub-online-base-url https://axhub.im');

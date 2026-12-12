@@ -1871,7 +1871,7 @@ describe('make-server HTTP server', () => {
     }
   });
 
-  it('discovers the active make client runtime before falling back to the stale admin runtime origin', async () => {
+  it('does not probe client ports when the project runtime has not been started', async () => {
     const projectRoot = createProjectRoot();
     writePrototype(projectRoot, 'annotation-demo');
     writeJson(getProjectMetadataPath(projectRoot), {
@@ -1896,45 +1896,19 @@ describe('make-server HTTP server', () => {
       capabilities: { quickEdit: true, figmaExport: false, axureExport: false },
     });
 
-    const activeRuntimeServer = http.createServer((req, res) => {
-      res.statusCode = 200;
-      res.setHeader('Content-Type', 'application/json; charset=utf-8');
-      res.end(JSON.stringify({ upstream: 'active-project-runtime', url: req.url }));
-    });
+    const staleRuntimeRequests: string[] = [];
     const staleRuntimeServer = http.createServer((req, res) => {
+      staleRuntimeRequests.push(req.url || '');
       res.statusCode = 200;
       res.setHeader('Content-Type', 'application/json; charset=utf-8');
       res.end(JSON.stringify({ upstream: 'stale-admin-runtime', url: req.url }));
     });
-    await new Promise<void>((resolve) => activeRuntimeServer.listen(0, 'localhost', resolve));
     await new Promise<void>((resolve) => staleRuntimeServer.listen(0, 'localhost', resolve));
-    const activeRuntimeAddress = activeRuntimeServer.address() as AddressInfo;
     const staleRuntimeAddress = staleRuntimeServer.address() as AddressInfo;
-    const activeRuntimeOrigin = `http://localhost:${activeRuntimeAddress.port}`;
     const staleRuntimeOrigin = `http://localhost:${staleRuntimeAddress.port}`;
 
     const originalFetch = globalThis.fetch;
-    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const url = input instanceof URL ? input.toString() : String(input);
-      if (url === 'http://localhost:51720/api/health') {
-        return new Response(JSON.stringify({
-          ok: true,
-          role: 'runtime',
-          projectRoot,
-          server: {
-            pid: process.pid,
-            port: activeRuntimeAddress.port,
-            host: 'localhost',
-            origin: activeRuntimeOrigin,
-            projectRoot,
-            startedAt: new Date().toISOString(),
-            timestamp: new Date().toISOString(),
-          },
-        }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        });
-      }
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL, init?: RequestInit) => {
       return originalFetch(input, init);
     });
 
@@ -1951,20 +1925,15 @@ describe('make-server HTTP server', () => {
     try {
       await registerExistingMakeProject(server.origin, projectRoot);
       const response = await fetch(`${server.origin}/prototypes/annotation-demo?projectId=make-project&editorIntegrationWs=1`);
-      const body = await response.json();
+      const body = await response.text();
 
-      expect(response.status).toBe(200);
-      expect(body).toEqual({
-        upstream: 'active-project-runtime',
-        url: '/prototypes/annotation-demo?projectId=make-project&editorIntegrationWs=1',
-      });
-      expect(readServerInfo(projectRoot, 'runtime')).toMatchObject({
-        origin: activeRuntimeOrigin,
-        projectRoot,
-      });
+      expect(response.status).toBe(503);
+      expect(body).toContain('Make 客户端未启动');
+      expect(staleRuntimeRequests).toEqual([]);
+      expect(readServerInfo(projectRoot, 'runtime')).toBeNull();
+      expect(fetchSpy.mock.calls.some(([input]) => /localhost:5172\d\/api\/health/u.test(String(input)))).toBe(false);
     } finally {
       await server.close();
-      await new Promise<void>((resolve) => activeRuntimeServer.close(() => resolve()));
       await new Promise<void>((resolve) => staleRuntimeServer.close(() => resolve()));
     }
   });

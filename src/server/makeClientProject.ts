@@ -2510,7 +2510,7 @@ export function validateExistingMakeClientProject(projectRoot: string): MakeClie
 export async function getMakeClientDevStatus(
   projectId: string,
   projectRoot: string,
-  options: { healthTimeoutMs?: number } = {},
+  _options: { healthTimeoutMs?: number } = {},
 ): Promise<MakeClientDevStatus> {
   const root = path.resolve(projectRoot);
   const marker = readMakeClientMarker(root);
@@ -2523,24 +2523,10 @@ export async function getMakeClientDevStatus(
     };
   }
 
+  // Start and stop are manual. Status reads the runtime record written by that
+  // action and does not scan ports; otherwise every admin or preview request
+  // keeps probing while the not-started page is on screen.
   const runtime = readServerInfo(root, 'runtime');
-  if (!runtime) {
-    const discoveredRuntime = await discoverMakeClientRuntime(root, options);
-    if (discoveredRuntime) {
-      return {
-        projectId,
-        makeClient: true,
-        running: true,
-        runtime: discoveredRuntime,
-      };
-    }
-    return {
-      projectId,
-      makeClient: true,
-      running: false,
-      reason: 'not-running',
-    };
-  }
   if (isLiveMakeClientRuntime(runtime, root)) {
     return {
       projectId,
@@ -2550,22 +2536,21 @@ export async function getMakeClientDevStatus(
     };
   }
 
-  const discoveredRuntime = await discoverMakeClientRuntime(root, options);
-  if (discoveredRuntime) {
+  if (runtime) {
+    clearRuntimeServerInfo(root);
     return {
       projectId,
       makeClient: true,
-      running: true,
-      runtime: discoveredRuntime,
+      running: false,
+      reason: 'stale-runtime',
     };
   }
 
-  clearRuntimeServerInfo(root);
   return {
     projectId,
     makeClient: true,
     running: false,
-    reason: 'stale-runtime',
+    reason: 'not-running',
   };
 }
 

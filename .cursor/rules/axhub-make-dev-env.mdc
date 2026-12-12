@@ -11,12 +11,22 @@ alwaysApply: true
 
 | 环境 | 触发说法 | 启动方式 | 状态目录 | 管理端口 |
 | --- | --- | --- | --- | --- |
-| 研发 | 启动研发环境 / 研发 axhub make | `scripts/start-dev-make.sh` 或下方命令 | `~/.axhub-make-dev/.axhub/make` | `53818` |
+| 研发 | 启动研发环境 / 研发 axhub make | Windows：桌面 `Axhub Make 研发.bat`；macOS：`scripts/start-dev-make.sh` | `~/.axhub-make-dev/.axhub/make` | `53818` |
 | 正式 | 启动正式环境 / 正式 axhub make | `scripts/start-prod-make.sh` 或 `npx -y @axhub/make@latest` | `~/.axhub/make` | `53817` |
 
 研发项目沙箱目录：`~/AI Prototype/axhub make-dev/`（勿写入正式环境项目）。
 
 ## 启动研发环境（直接执行）
+
+Windows 双击桌面 `Axhub Make 研发.bat`，或：
+
+```bat
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-dev-make.ps1
+```
+
+成功后浏览器打开 `http://127.0.0.1:53818`。关闭该窗口即停止研发服务。不要改回在 `package.json` 里用带引号的 `tsx watch --ignore`：Windows 的 cmd 不会去掉单引号，Vite 的 `*.timestamp-*` 会让研发服务重启循环，页面起不来。
+
+macOS：
 
 ```bash
 cd "/Users/kevin/Cursor/axhub make"

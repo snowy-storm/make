@@ -41,32 +41,11 @@ afterEach(() => {
 });
 
 describe('make client runtime discovery', () => {
-  it('finds a running client from runtime health when the server info file is missing', async () => {
+  it('does not probe runtime health when the project has not been started', async () => {
     const projectRoot = createTempRoot();
     writeMakeClientMarker(projectRoot);
-    const runtimeOrigin = 'http://localhost:51724';
-    const runtimePayload = {
-      pid: 12345,
-      port: 51724,
-      host: 'localhost',
-      origin: runtimeOrigin,
-      projectRoot,
-      startedAt: '2026-05-28T03:54:46.722Z',
-      timestamp: '2026-05-28T03:54:46.722Z',
-    };
-    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: RequestInfo | URL) => {
-      if (String(input) === `${runtimeOrigin}/api/health`) {
-        return new Response(JSON.stringify({
-          ok: true,
-          role: 'runtime',
-          projectRoot,
-          server: runtimePayload,
-        }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        });
-      }
-      throw new Error(`Unexpected fetch: ${String(input)}`);
+    const fetchSpy = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      throw new Error('status must not probe client health');
     });
 
     const status = await getMakeClientDevStatus('runtime-discovery-client', projectRoot);
@@ -74,18 +53,12 @@ describe('make client runtime discovery', () => {
     expect(status).toMatchObject({
       projectId: 'runtime-discovery-client',
       makeClient: true,
-      running: true,
-      runtime: {
-        origin: runtimeOrigin,
-        projectRoot,
-      },
+      running: false,
+      reason: 'not-running',
     });
-    expect(status.reason).toBeUndefined();
-    expect(readServerInfo(projectRoot, 'runtime')).toMatchObject({
-      origin: runtimeOrigin,
-      projectRoot,
-    });
-    expect(fetchSpy).toHaveBeenCalledWith(new URL('/api/health', runtimeOrigin), expect.any(Object));
+    expect(status.runtime).toBeUndefined();
+    expect(readServerInfo(projectRoot, 'runtime')).toBeNull();
+    expect(fetchSpy).not.toHaveBeenCalled();
   });
 
   it('reuses a discovered running client when ensuring dev and the server info file is missing', async () => {
