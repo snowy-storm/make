@@ -111,4 +111,29 @@ describe('import pool transit station', () => {
     expect(deleted.importId).toBe(second.importId);
     expect(listActiveImportPoolItems(homeDir).some((item) => item.importId === second.importId)).toBe(false);
   });
+
+  it('moves a prototype that exists on disk but is missing from the index', () => {
+    const homeDir = makeTempHome();
+    homes.push(homeDir);
+    const poolRoot = getImportPoolRoot(homeDir);
+    const targetRoot = path.join(homeDir, 'target-project');
+    fs.mkdirSync(path.join(targetRoot, 'src', 'prototypes'), { recursive: true });
+    const pageDir = path.join(poolRoot, 'src', 'prototypes', '组织结构管理');
+    fs.mkdirSync(pageDir, { recursive: true });
+    fs.writeFileSync(path.join(pageDir, 'index.tsx'), 'export default function Page() { return null; }\n', 'utf8');
+
+    const assigned = assignImportPoolItem({
+      homeDir,
+      outputRelativeDir: '组织结构管理',
+      targetProjectRoot: targetRoot,
+      targetProjectId: 'target-1',
+      displayName: '组织结构管理',
+    });
+
+    expect(assigned.status).toBe('assigned');
+    expect(assigned.assignedProjectId).toBe('target-1');
+    expect(fs.existsSync(path.join(targetRoot, 'src', 'prototypes', assigned.outputRelativeDir, 'index.tsx'))).toBe(true);
+    expect(fs.existsSync(pageDir)).toBe(false);
+    expect(listActiveImportPoolItems(homeDir).some((item) => item.importId === assigned.importId)).toBe(false);
+  });
 });

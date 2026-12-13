@@ -120,19 +120,75 @@ function isActiveImportPoolStatus(status: ImportPoolPendingItem['status']): bool
   return status === 'pending' || status === 'kept';
 }
 
+function normalizeImportRelativeDir(value: string | undefined): string {
+  return String(value || '').trim().replace(/\\/gu, '/').replace(/^\/+|\/+$/gu, '');
+}
+
 function findImportPoolItem(
   index: ImportPoolIndex,
   params: { importId?: string; outputRelativeDir?: string },
 ): ImportPoolPendingItem | undefined {
   const importId = String(params.importId || '').trim();
-  const outputRelativeDir = String(params.outputRelativeDir || '').trim().replace(/\\/gu, '/');
+  const outputRelativeDir = normalizeImportRelativeDir(params.outputRelativeDir);
   if (importId) {
-    return index.items.find((entry) => entry.importId === importId);
+    const byId = index.items.find((entry) => entry.importId === importId);
+    if (byId) return byId;
   }
   if (outputRelativeDir) {
-    return index.items.find((entry) => String(entry.outputRelativeDir || '').replace(/\\/gu, '/') === outputRelativeDir);
+    return index.items.find((entry) => normalizeImportRelativeDir(entry.outputRelativeDir) === outputRelativeDir);
   }
   return undefined;
+}
+
+function isInsideDirectory(root: string, candidate: string): boolean {
+  const relative = path.relative(path.resolve(root), path.resolve(candidate));
+  return Boolean(relative) && !relative.startsWith('..') && !path.isAbsolute(relative);
+}
+
+function resolveUnindexedPoolDirectory(poolRoot: string, outputRelativeDir: string | undefined): string | null {
+  const relative = normalizeImportRelativeDir(outputRelativeDir);
+  if (!relative || relative.split('/').some((segment) => !segment || segment === '.' || segment === '..')) {
+    return null;
+  }
+  const inbox = getImportPoolInboxDir(poolRoot);
+  const resolved = path.resolve(inbox, relative);
+  if (!isInsideDirectory(inbox, resolved) || !fs.existsSync(resolved) || !fs.statSync(resolved).isDirectory()) {
+    return null;
+  }
+  return resolved;
+}
+
+function adoptUnindexedImportPoolDirectory(
+  poolRoot: string,
+  index: ImportPoolIndex,
+  outputRelativeDir: string | undefined,
+): ImportPoolPendingItem | undefined {
+  const relative = normalizeImportRelativeDir(outputRelativeDir);
+  if (!resolveUnindexedPoolDirectory(poolRoot, relative)) {
+    return undefined;
+  }
+  const item: ImportPoolPendingItem = {
+    importId: randomUUID(),
+    pageName: sanitizeSegment(path.basename(relative), 'import'),
+    outputRelativeDir: relative,
+    createdAt: nowIso(),
+    status: 'kept',
+  };
+  index.items.unshift(item);
+  writeImportPoolIndex(poolRoot, index);
+  return item;
+}
+
+function requireImportPoolItem(
+  poolRoot: string,
+  index: ImportPoolIndex,
+  params: { importId?: string; outputRelativeDir?: string },
+): ImportPoolPendingItem {
+  const existing = findImportPoolItem(index, params);
+  if (existing) return existing;
+  const adopted = adoptUnindexedImportPoolDirectory(poolRoot, index, params.outputRelativeDir);
+  if (adopted) return adopted;
+  throw Object.assign(new Error('Import item not found'), { status: 404, code: 'IMPORT_NOT_FOUND' });
 }
 
 function assertActiveImportPoolItem(item: ImportPoolPendingItem): void {
@@ -311,10 +367,7 @@ export function assignImportPoolItem(params: {
 }): ImportPoolPendingItem {
   const poolRoot = getImportPoolRoot(params.homeDir);
   const index = readImportPoolIndex(poolRoot);
-  const item = findImportPoolItem(index, params);
-  if (!item) {
-    throw Object.assign(new Error('Import item not found'), { status: 404, code: 'IMPORT_NOT_FOUND' });
-  }
+  const item = requireImportPoolItem(poolRoot, index, params);
   assertActiveImportPoolItem(item);
   applyImportPoolDisplayName(item, params.displayName);
 
@@ -359,10 +412,7 @@ export function renameImportPoolItem(params: {
 
   const poolRoot = getImportPoolRoot(params.homeDir);
   const index = readImportPoolIndex(poolRoot);
-  const item = findImportPoolItem(index, params);
-  if (!item) {
-    throw Object.assign(new Error('Import item not found'), { status: 404, code: 'IMPORT_NOT_FOUND' });
-  }
+  const item = requireImportPoolItem(poolRoot, index, params);
   assertActiveImportPoolItem(item);
 
   applyImportPoolDisplayName(item, displayName);
@@ -397,10 +447,7 @@ export function deleteImportPoolItem(params: {
 }): ImportPoolPendingItem {
   const poolRoot = getImportPoolRoot(params.homeDir);
   const index = readImportPoolIndex(poolRoot);
-  const item = findImportPoolItem(index, params);
-  if (!item) {
-    throw Object.assign(new Error('Import item not found'), { status: 404, code: 'IMPORT_NOT_FOUND' });
-  }
+  const item = requireImportPoolItem(poolRoot, index, params);
   assertActiveImportPoolItem(item);
 
   const sourceDir = path.join(getImportPoolInboxDir(poolRoot), item.outputRelativeDir);
