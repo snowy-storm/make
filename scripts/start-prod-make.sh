@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Start the published personal Axhub Make release, isolated from R&D.
-# Code: ~/.axhub/runtimes/make-v0.1.1 (GitHub snowy-storm/make v0.1.1)
+# Code: ~/.axhub/runtimes/make-v0.1.2 (GitHub snowy-storm/make v0.1.2)
 # State: ~/.axhub/make
 set -euo pipefail
 
@@ -8,9 +8,9 @@ unset AXHUB_MAKE_HOME_DIR || true
 
 PROD_PORT="${AXHUB_MAKE_PROD_PORT:-53817}"
 PROD_HOST="${AXHUB_MAKE_PROD_HOST:-0.0.0.0}"
-RUNTIME="${AXHUB_MAKE_PROD_RUNTIME:-$HOME/.axhub/runtimes/make-v0.1.1}"
+RUNTIME="${AXHUB_MAKE_PROD_RUNTIME:-$HOME/.axhub/runtimes/make-v0.1.2}"
 
-echo "[prod-make] release=v0.1.1 runtime=$RUNTIME port=$PROD_PORT"
+echo "[prod-make] release=v0.1.2 runtime=$RUNTIME port=$PROD_PORT"
 echo "[prod-make] Admin UI: http://localhost:${PROD_PORT}"
 echo "[prod-make] R&D (~/.axhub-make-dev , port 53818) is untouched."
 

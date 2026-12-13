@@ -1,6 +1,6 @@
 # Axhub Make production launcher (Windows).
-# Code: GitHub release snowy-storm/make v0.1.1
-#       %USERPROFILE%\.axhub\runtimes\make-v0.1.1
+# Code: GitHub release snowy-storm/make v0.1.2
+#       %USERPROFILE%\.axhub\runtimes\make-v0.1.2
 # State: %USERPROFILE%\.axhub\make   (AXHUB_MAKE_HOME_DIR must stay unset)
 # Port: 53817
 # Does not touch R&D (%USERPROFILE%\.axhub-make-dev , port 53818).
@@ -10,7 +10,7 @@ $ErrorActionPreference = 'Stop'
 $ProdPort = 53817
 $ProdHost = '0.0.0.0'
 $Url = "http://localhost:${ProdPort}"
-$Runtime = Join-Path $env:USERPROFILE '.axhub\runtimes\make-v0.1.1'
+$Runtime = Join-Path $env:USERPROFILE '.axhub\runtimes\make-v0.1.2'
 $ProdHome = Join-Path $env:USERPROFILE '.axhub\make'
 $AdminInfo = Join-Path $ProdHome '.admin-server-info.json'
 
@@ -38,7 +38,7 @@ function Stop-ListenersOnPort([int]$Port) {
   }
 }
 
-Write-Info 'release=v0.1.1 (https://github.com/snowy-storm/make/releases/tag/v0.1.1)'
+Write-Info 'release=v0.1.2 (https://github.com/snowy-storm/make/releases/tag/v0.1.2)'
 Write-Info "runtime=$Runtime"
 Write-Info "home=$ProdHome"
 Write-Info "Admin UI: $Url"
@@ -89,7 +89,7 @@ Start-Process -WindowStyle Hidden -FilePath "$env:SystemRoot\System32\WindowsPow
   $encodedOpen
 )
 
-Write-Info 'starting v0.1.1...'
+Write-Info 'starting v0.1.2...'
 Write-Info 'browser opens when the admin page is ready. Close this window to stop the production server.'
 & pnpm exec tsx src/server/cli.ts --host $ProdHost --port $ProdPort --no-open
 exit $LASTEXITCODE

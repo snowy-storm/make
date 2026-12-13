@@ -1,6 +1,6 @@
 # Axhub Make
 
-本仓库是从 [Axhub Make](https://github.com/lintendo/Axhub-Make) 改进而来的个人版本，版本 **0.1.1**。它只用来做自己的个性化设置，不是官方发布。
+本仓库是从 [Axhub Make](https://github.com/lintendo/Axhub-Make) 改进而来的个人版本，版本 **0.1.2**。它只用来做自己的个性化设置，不是官方发布。
 
 [![License](https://img.shields.io/github/license/lintendo/Axhub-Make)](https://github.com/lintendo/Axhub-Make/blob/main/LICENSE) [![npm version](https://img.shields.io/npm/v/%40axhub%2Fmake)](https://www.npmjs.com/package/@axhub/make) [![npm downloads](https://img.shields.io/npm/dm/%40axhub%2Fmake)](https://www.npmjs.com/package/@axhub/make)
 
