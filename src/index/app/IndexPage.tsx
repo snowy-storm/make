@@ -1081,6 +1081,10 @@ export default function IndexPage({
         workspace.docsItems,
     ]);
 
+    const openPrototypeFromPreviewRef = useRef<(prototypeId: string) => void>(() => {});
+    const handleOpenPrototypeFromPreview = useCallback((prototypeId: string) => {
+        openPrototypeFromPreviewRef.current(prototypeId);
+    }, []);
     const commentaryVoiceAssistantRef = useRef<MakeCommentaryVoiceAssistantHandle>(null);
     const canvasVoiceAssistantRef = useRef<MakeCanvasVoiceAssistantHandle>(null);
     const notifyCommentaryVoiceAssistant = useCallback(async ({ executionId }: { executionId: string }) => {
@@ -1105,6 +1109,7 @@ export default function IndexPage({
         selectedItem,
         selectedPageId: selectedPrototypePageId,
         onPrototypePageChange: setSelectedPrototypePageId,
+        onOpenPrototype: handleOpenPrototypeFromPreview,
         selectedDoc: resources.selectedDoc,
         selectedPrototypeSpec: prototypeSpec.currentItem,
         contentModeOverride: contentMode,
@@ -1551,6 +1556,12 @@ export default function IndexPage({
         editorMode: preview.editorStatus.mode,
         onExitWebEditor: preview.handleExitWebEditor,
     });
+
+    useEffect(() => {
+        openPrototypeFromPreviewRef.current = (prototypeId: string) => {
+            void selection.selectPrototypeById(prototypeId);
+        };
+    }, [selection.selectPrototypeById]);
 
     const currentDeepLinkTarget = useMemo<ResourceDeepLinkTarget | null>(() => {
         const activeProjectId = workspace.activeProjectId;

@@ -368,6 +368,9 @@ describe('IndexPage source', () => {
     expect(source).toContain('setSelectedPrototypePageId,');
     expect(source).toContain('selectedPageId: selectedPrototypePageId');
     expect(source).toContain('onPrototypePageChange: setSelectedPrototypePageId');
+    expect(source).toContain('onOpenPrototype: handleOpenPrototypeFromPreview');
+    expect(source).toContain('openPrototypeFromPreviewRef.current = (prototypeId: string) => {');
+    expect(source).toContain('void selection.selectPrototypeById(prototypeId);');
     expect(source).toContain('if (contentMode === \'preview\' && selectedItem)');
     expect(source).toContain('pageId: selectedPrototypePageId || undefined');
   });

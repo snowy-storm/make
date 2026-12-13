@@ -319,6 +319,7 @@ export function useIndexPagePreviewActions(params: any) {
         selectedPageId,
         onPrototypePageChange,
         onPrototypeRouteInfo,
+        onOpenPrototype,
         selectedDoc,
         selectedPrototypeSpec,
         contentModeOverride,
@@ -5311,6 +5312,15 @@ export function useIndexPagePreviewActions(params: any) {
                 notifyPreviewMessage('error', event.data.error || '截图生成失败');
                 return;
             }
+            if (event.data?.type === 'AXHUB_PROTOTYPE_OPEN') {
+                const prototypeId = typeof event.data.prototypeId === 'string'
+                    ? event.data.prototypeId.trim()
+                    : '';
+                if (prototypeId) {
+                    onOpenPrototype?.(prototypeId);
+                }
+                return;
+            }
             if (event.data?.type === 'AXHUB_PROTOTYPE_PAGE_CHANGE') {
                 const nextPageId = typeof event.data.pageId === 'string' && /^[a-z0-9-]+$/u.test(event.data.pageId.trim())
                     ? event.data.pageId.trim()
@@ -5409,6 +5419,7 @@ export function useIndexPagePreviewActions(params: any) {
         handleEnableDocEdit,
         onPrototypeSpecExit,
         notifyPreviewMessage,
+        onOpenPrototype,
         onPrototypePageChange,
         onPrototypeRouteInfo,
         selectedPrototypeIdentity,

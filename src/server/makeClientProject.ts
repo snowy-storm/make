@@ -142,6 +142,7 @@ export const MAKE_CLIENT_ERROR_STATUS: Record<string, number> = {
   MAKE_CLIENT_DEV_TIMEOUT: 504,
   PNPM_NOT_FOUND: 500,
   INVALID_MAKE_PROJECT_FOLDER_NAME: 400,
+  MAKE_PROJECT_PARENT_NOT_FOUND: 400,
   MAKE_PROJECT_TARGET_NOT_EMPTY: 409,
 };
 
@@ -345,7 +346,7 @@ export function suggestMakeClientFolderName(params: {
   }
   const resolvedParentRoot = path.resolve(parentRoot);
   if (!fs.existsSync(resolvedParentRoot) || !fs.statSync(resolvedParentRoot).isDirectory()) {
-    throw new MakeClientProjectError('INVALID_MAKE_PROJECT_FOLDER_NAME', 'Parent folder does not exist', { status: 400 });
+    throw new MakeClientProjectError('MAKE_PROJECT_PARENT_NOT_FOUND', 'Parent folder does not exist', { status: 400 });
   }
   if (!fs.existsSync(path.join(resolvedParentRoot, baseName))) {
     return baseName;
@@ -2091,7 +2092,7 @@ export async function copyMakeClientProject(
   const sourceMarker = validateExistingMakeClientProject(sourceRoot);
   const parentRoot = path.resolve(params.parentRoot);
   if (!fs.existsSync(parentRoot) || !fs.statSync(parentRoot).isDirectory()) {
-    throw new MakeClientProjectError('INVALID_MAKE_PROJECT_FOLDER_NAME', 'Parent folder does not exist', { status: 400 });
+    throw new MakeClientProjectError('MAKE_PROJECT_PARENT_NOT_FOUND', 'Parent folder does not exist', { status: 400 });
   }
   const folderName = assertSafeMakeClientFolderName(params.folderName);
   const projectRoot = path.join(parentRoot, folderName);
@@ -2219,7 +2220,7 @@ export async function cloneMakeClientProject(
 }> {
   const parentRoot = path.resolve(params.parentRoot);
   if (!fs.existsSync(parentRoot) || !fs.statSync(parentRoot).isDirectory()) {
-    throw new MakeClientProjectError('INVALID_MAKE_PROJECT_FOLDER_NAME', 'Parent folder does not exist', { status: 400 });
+    throw new MakeClientProjectError('MAKE_PROJECT_PARENT_NOT_FOUND', 'Parent folder does not exist', { status: 400 });
   }
   const folderName = assertSafeMakeClientFolderName(params.folderName);
   const gitUrl = String(params.gitUrl || '').trim();
@@ -2341,7 +2342,7 @@ export async function createBlankMakeClientProject(
 ): Promise<{ projectRoot: string; marker: MakeClientMarker; dev: MakeClientDevResult | null; progress: MakeClientProgressSnapshot }> {
   const parentRoot = path.resolve(params.parentRoot);
   if (!fs.existsSync(parentRoot) || !fs.statSync(parentRoot).isDirectory()) {
-    throw new MakeClientProjectError('INVALID_MAKE_PROJECT_FOLDER_NAME', 'Parent folder does not exist', { status: 400 });
+    throw new MakeClientProjectError('MAKE_PROJECT_PARENT_NOT_FOUND', 'Parent folder does not exist', { status: 400 });
   }
   const folderName = assertSafeMakeClientFolderName(params.folderName);
   const projectRoot = path.join(parentRoot, folderName);

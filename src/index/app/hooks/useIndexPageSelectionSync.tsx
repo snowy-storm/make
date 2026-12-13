@@ -573,6 +573,29 @@ export function useIndexPageSelectionSync({
         setSelectedPrototypePageId(pageId || null);
     }, [editorMode, filteredItems, onExitWebEditor, setSelectedPrototypePageId]);
 
+    const selectPrototypeById = useCallback(async (prototypeId: string) => {
+        const normalizedId = String(prototypeId || '').trim();
+        if (!normalizedId) {
+            return;
+        }
+        if (editorMode === 'quickEdit') {
+            await onExitWebEditor({ restoreDevice: false });
+        }
+
+        const item = data.prototypes.find((candidate) => (
+            candidate.name === normalizedId || candidate.resourceId === normalizedId
+        ));
+        if (!item) {
+            return;
+        }
+
+        hasExplicitSelectionRef.current = true;
+        setActiveTab('prototypes');
+        setSidebarTab('prototype');
+        setSelectedItem(item);
+        setSelectedPrototypePageId(null);
+    }, [data.prototypes, editorMode, onExitWebEditor, setActiveTab, setSelectedPrototypePageId, setSidebarTab]);
+
     const handleTabChange = useCallback((tab: TabType) => {
         if (tab === activeTab) {
             return;
@@ -603,6 +626,7 @@ export function useIndexPageSelectionSync({
         setResourceSection,
         filteredItems,
         handleMenuClick,
+        selectPrototypeById,
         handleTabChange,
     };
 }

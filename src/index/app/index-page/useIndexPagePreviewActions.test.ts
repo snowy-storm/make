@@ -699,6 +699,22 @@ describe('useIndexPagePreviewActions source', () => {
     expect(source).toContain('getPreviewIframeTargetUrl,');
   });
 
+  it('opens a named prototype when the active preview iframe posts AXHUB_PROTOTYPE_OPEN', () => {
+    const source = readPreviewRootSource();
+    const openStart = source.indexOf("if (event.data?.type === 'AXHUB_PROTOTYPE_OPEN')");
+    const openEnd = source.indexOf("if (event.data?.type === 'AXHUB_PROTOTYPE_PAGE_CHANGE')", openStart);
+    const openSource = source.slice(openStart, openEnd);
+
+    expect(openStart).toBeGreaterThan(-1);
+    expect(openEnd).toBeGreaterThan(openStart);
+    expect(source).toContain('onOpenPrototype');
+    expect(source).toContain('event.source !== targetIframe.contentWindow');
+    expect(openSource).toContain('event.data.prototypeId');
+    expect(openSource).toContain('prototypeId.trim()');
+    expect(openSource).toContain('onOpenPrototype?.(prototypeId)');
+    expect(openSource).not.toContain('/^[a-z0-9-]+$/u');
+  });
+
   it('listens for hash-routed prototype page changes from the active preview iframe', () => {
     const source = readPreviewRootSource();
 

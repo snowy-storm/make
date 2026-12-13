@@ -480,6 +480,15 @@ describe('ContentPanel make client project setup source', () => {
     expect(dialogSource).toContain('writeStoredMakeClientParentRoot(selectedPath);');
     expect(source).toContain('window.localStorage.getItem(MAKE_CLIENT_LAST_PARENT_ROOT_STORAGE_KEY)');
     expect(source).toContain('window.localStorage.setItem(MAKE_CLIENT_LAST_PARENT_ROOT_STORAGE_KEY, normalizedParentRoot)');
+    expect(source).toContain('function clearStoredMakeClientParentRoot()');
+    expect(source).toContain('window.localStorage.removeItem(MAKE_CLIENT_LAST_PARENT_ROOT_STORAGE_KEY)');
+    expect(source).toContain("code === 'MAKE_PROJECT_PARENT_NOT_FOUND'");
+    expect(dialogSource).toContain('isMissingProjectParentError(error)');
+    expect(dialogSource).toContain('clearStoredMakeClientParentRoot();');
+    expect(dialogSource).toContain("setParentRoot((current) => (current.trim() === nextParentRoot.trim() ? '' : current));");
+    expect(dialogSource).toContain("setParentRoot((current) => (current.trim() === rememberedParent ? '' : current));");
+    expect(dialogSource).toContain('const justOpened = open && !projectSetupWasOpenRef.current;');
+    expect(dialogSource).toContain('void suggestProjectFolderName(projectName, rememberedParent)');
   });
 
   it('resets blank project name and folder name while keeping the remembered parent directory', () => {

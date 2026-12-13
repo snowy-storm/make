@@ -23,6 +23,23 @@ function createItemNode(name: string): SidebarTreeNode {
 }
 
 describe('useIndexPageSelectionSync source', () => {
+  it('selects a prototype by name from the full list when a preview asks to open it', () => {
+    const source = readFileSync(resolve(__dirname, './useIndexPageSelectionSync.tsx'), 'utf8');
+    const selectorStart = source.indexOf('const selectPrototypeById = useCallback');
+    const selectorEnd = source.indexOf('const handleTabChange = useCallback', selectorStart);
+    const selectorSource = source.slice(selectorStart, selectorEnd);
+
+    expect(selectorStart).toBeGreaterThan(-1);
+    expect(selectorSource).toContain('data.prototypes.find');
+    expect(selectorSource).toContain('candidate.name === normalizedId || candidate.resourceId === normalizedId');
+    expect(selectorSource).not.toContain('filteredItems.find');
+    expect(selectorSource).toContain('hasExplicitSelectionRef.current = true');
+    expect(selectorSource).toContain("setActiveTab('prototypes')");
+    expect(selectorSource).toContain("setSidebarTab('prototype')");
+    expect(selectorSource).toContain('setSelectedPrototypePageId(null)');
+    expect(source).toContain('selectPrototypeById,');
+  });
+
   it('selects from prototypes only and does not switch assets to components', () => {
     const source = readFileSync(resolve(__dirname, './useIndexPageSelectionSync.tsx'), 'utf8');
 

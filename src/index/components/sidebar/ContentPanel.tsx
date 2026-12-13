@@ -361,7 +361,9 @@ async function suggestProjectFolderName(projectName: string, parentRoot: string)
     });
     const payload = await response.json().catch(() => null);
     if (!response.ok) {
-        throw new Error(payload?.error || '生成文件夹名称失败');
+        const error = new Error(payload?.error || '生成文件夹名称失败') as Error & { code?: string };
+        error.code = typeof payload?.code === 'string' ? payload.code : '';
+        throw error;
     }
     return String(payload?.folderName || '').trim();
 }
@@ -391,6 +393,21 @@ function writeStoredMakeClientParentRoot(parentRoot: string): void {
     } catch {
         // Browser storage can be unavailable in private or embedded contexts.
     }
+}
+
+function clearStoredMakeClientParentRoot(): void {
+    if (typeof window === 'undefined') {
+        return;
+    }
+    try {
+        window.localStorage.removeItem(MAKE_CLIENT_LAST_PARENT_ROOT_STORAGE_KEY);
+    } catch {
+        // Browser storage can be unavailable in private or embedded contexts.
+    }
+}
+
+function isMissingProjectParentError(error: unknown): boolean {
+    return Boolean(error && typeof error === 'object' && (error as { code?: unknown }).code === 'MAKE_PROJECT_PARENT_NOT_FOUND');
 }
 
 function getProjectSetupErrorPhase(error: unknown): string {
@@ -1098,6 +1115,7 @@ function ProjectSetupDialog({
     const [failedDiagnostic, setFailedDiagnostic] = useState('');
     const allowCloseRef = useRef(false);
     const suggestionRequestRef = useRef(0);
+    const projectSetupWasOpenRef = useRef(false);
 
     const refreshSuggestedFolderName = useCallback(async (
         nextProjectName: string,
@@ -1119,9 +1137,14 @@ function ProjectSetupDialog({
             if (suggestionRequestRef.current === requestId) {
                 setFolderName(suggestedFolderName || fallbackFolderName);
             }
-        } catch {
-            if (suggestionRequestRef.current === requestId) {
-                setFolderName(fallbackFolderName);
+        } catch (error) {
+            if (suggestionRequestRef.current !== requestId) {
+                return;
+            }
+            setFolderName(fallbackFolderName);
+            if (isMissingProjectParentError(error)) {
+                clearStoredMakeClientParentRoot();
+                setParentRoot((current) => (current.trim() === nextParentRoot.trim() ? '' : current));
             }
         }
     }, [manualFolderName]);
@@ -1140,6 +1163,25 @@ function ProjectSetupDialog({
     useEffect(() => {
         void refreshSuggestedFolderName(projectName, parentRoot);
     }, [parentRoot, projectName, refreshSuggestedFolderName]);
+
+    useEffect(() => {
+        const justOpened = open && !projectSetupWasOpenRef.current;
+        projectSetupWasOpenRef.current = open;
+        if (!justOpened) {
+            return;
+        }
+        const rememberedParent = parentRoot.trim();
+        if (!rememberedParent) {
+            return;
+        }
+        void suggestProjectFolderName(projectName, rememberedParent).catch((error) => {
+            if (!isMissingProjectParentError(error)) {
+                return;
+            }
+            clearStoredMakeClientParentRoot();
+            setParentRoot((current) => (current.trim() === rememberedParent ? '' : current));
+        });
+    }, [open, parentRoot, projectName]);
 
     useEffect(() => {
         if (open) {

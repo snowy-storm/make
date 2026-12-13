@@ -29,6 +29,18 @@ describe('project setup errors', () => {
     })).toBe('该项目路径已添加');
   });
 
+  it('formats a missing project parent separately from an unsafe folder name', () => {
+    expect(formatMakeClientProjectError({
+      code: 'MAKE_PROJECT_PARENT_NOT_FOUND',
+      error: 'Parent folder does not exist',
+    })).toBe('项目所在位置不存在，请重新选择目录');
+
+    expect(formatMakeClientProjectError({
+      code: 'INVALID_MAKE_PROJECT_FOLDER_NAME',
+      error: 'Parent folder does not exist',
+    })).toBe('文件夹名称不安全，请使用字母、数字和连字符');
+  });
+
   it('builds a novice-friendly prompt from make client startup diagnostics', () => {
     const prompt = buildMakeClientStartupFailurePrompt({
       projectId: 'demo-project',

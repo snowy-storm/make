@@ -13,6 +13,7 @@ const MAKE_CLIENT_ERROR_MESSAGES: Record<string, string> = {
     PNPM_NOT_FOUND: '未找到可用的 Node 包管理器，请确认 Node.js 和 npm 可用',
     MAKE_CLIENT_DEV_FAILED: 'Make 客户端启动失败，请检查本地 Node 环境',
     INVALID_MAKE_PROJECT_FOLDER_NAME: '文件夹名称不安全，请使用字母、数字和连字符',
+    MAKE_PROJECT_PARENT_NOT_FOUND: '项目所在位置不存在，请重新选择目录',
     MAKE_PROJECT_TARGET_NOT_EMPTY: '目标文件夹已存在且不为空',
 };
 

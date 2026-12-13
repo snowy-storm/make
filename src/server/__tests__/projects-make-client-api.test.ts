@@ -592,6 +592,41 @@ describe('make-server make client project APIs', () => {
       projectName: '客户旅程分析平台',
       now: new Date('2026-05-29T08:00:00Z'),
     })).toBe('make-project-20260529-2');
+
+    expect(() => suggestMakeClientFolderName({
+      parentRoot: path.join(parentRoot, 'missing-parent'),
+      projectName: 'demo',
+    })).toThrow(expect.objectContaining({
+      code: 'MAKE_PROJECT_PARENT_NOT_FOUND',
+      status: 400,
+    }));
+  });
+
+  it('rejects creating a project when the parent directory does not exist', async () => {
+    const defaultRoot = createTempRoot('axhub-make-default-');
+    writeProjectMetadata(defaultRoot);
+    const server = await startTestServer(defaultRoot);
+    const missingParent = path.join(createTempRoot('axhub-make-parent-'), 'missing-parent');
+
+    try {
+      const response = await fetch(`${server.origin}/api/projects/make/create`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          parentRoot: missingParent,
+          folderName: 'demo-project',
+        }),
+      });
+      const body = await response.json();
+
+      expect(response.status).toBe(400);
+      expect(body).toMatchObject({
+        code: 'MAKE_PROJECT_PARENT_NOT_FOUND',
+        error: 'Parent folder does not exist',
+      });
+    } finally {
+      await server.close();
+    }
   });
 
   it('returns an available ASCII folder name suggestion for Chinese project names', async () => {
