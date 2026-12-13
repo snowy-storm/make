@@ -101,3 +101,18 @@ AI 设置中的网页调用依赖 ACP，只支持当前列表中的 Claude Code�
 先使用 `$plan-prds` 导入并整理产品资料，再提取视觉规范并生成 `DESIGN.md`。如果外部原型属于 Axhub Make 当前支持的导入范围，优先直接导入；由 AI 查阅当前仓库确认支持范围，不要根据本 FAQ 猜测。
 
 已有页面必须逐页还原，不要一次还原全部页面。最初几页因为项目尚未积累组件库或模板，通常需要更多打磨；完成约 5–10 个页面后，已有页面会形成可复用基础，后续新增页面通常会更快。
+
+## 如何在两台电脑之间交接同一个项目？
+
+同一时间只在一台电脑上打开这个项目。每台电脑各自安装 Make。不要同步 `~/.axhub/make/projects.json`。另一台用「选择已有项目」选中云盘里的项目文件夹。
+
+1. 把项目文件夹放进云盘，并让云盘排除下面这些目录。
+2. 在当前电脑停掉预览，退出 Make，等云盘同步完成。
+3. 在另一台打开 Make，选择「选择已有项目」，选中同步下来的文件夹。
+4. 第一次启动预览时，依赖会在这台电脑上安装。
+
+要同步：`src/`、`package.json`、锁文件、`.axhub/make/client.json`、`axhub.config.json`、`sidebar-tree.json`、`project.json`。
+
+不要同步：`node_modules/`、`.vite/`、`dist/`、`.axhub/make/.dev-server-info.json`、`sessions/`、`exports/`、`edit-history/`。
+
+`axhub.config.json` 里的发布 token 会跟着文件夹走。iCloud 很难排除 `node_modules`，也不要打开「优化 Mac 储存」。做不到排除依赖目录时，不要把项目放进 iCloud。

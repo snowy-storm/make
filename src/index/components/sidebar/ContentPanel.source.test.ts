@@ -296,6 +296,7 @@ describe('ContentPanel make client project setup source', () => {
     expect(menuSource).not.toContain('已有项目时，复制当前项目会快很多。');
     expect(menuSource).toContain('选择已有项目');
     expect(menuSource).toContain('已有项目可直接选择文件夹导入；没有客户端包可先');
+    expect(menuSource).toContain('云盘中的项目直接选该文件夹，依赖在本机第一次启动预览时安装。');
     expect(menuSource).toContain('下载客户端包');
     expect(menuSource).toContain('打不开可用');
     expect(menuSource).toContain('备用下载');

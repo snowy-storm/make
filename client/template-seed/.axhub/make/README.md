@@ -36,6 +36,16 @@
 - `edit-history/`
 - `artifacts/`
 
+## 两台电脑交接
+
+同一时间只在一台电脑上打开项目。把项目文件夹放在云盘里，另一台用 Make 的「选择已有项目」选中该文件夹。不要同步 `~/.axhub/make/projects.json`。换机前停掉预览并退出 Make，等云盘同步完成。另一台第一次启动预览时会在本机安装依赖。
+
+要同步：`src/`、`package.json`、锁文件、`client.json`、`axhub.config.json`、`sidebar-tree.json`、`project.json`。
+
+不要同步：`node_modules/`、`.vite/`、`dist/`、`.dev-server-info.json`、`sessions/`、`exports/`、`edit-history/`。
+
+`axhub.config.json` 里的发布 token 会跟着文件夹走。iCloud 很难排除 `node_modules`，也不要打开「优化 Mac 储存」。做不到排除依赖目录时，不要把项目放进 iCloud。
+
 ## 模板提交边界
 
 官方 client 模板只提交 `client.json`、`axhub.config.json`、本 README 和 `sidebar-tree.json`。其它运行缓存、记录和产物应保持本地忽略。

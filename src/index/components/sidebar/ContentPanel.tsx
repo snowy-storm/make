@@ -1577,7 +1577,7 @@ function ProjectSetupDialog({
                                         >
                                             备用下载
                                         </a>
-                                        。
+                                        。云盘中的项目直接选该文件夹，依赖在本机第一次启动预览时安装。
                                     </span>
                                 </span>
                                 {addingProject ? <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-muted-foreground" /> : null}

@@ -30,6 +30,7 @@ import { handleMakeClientProjectApi } from '../managementApi.makeClient.ts';
 import {
   getMakeClientDevStatus,
   slugifyMakeClientFolderName,
+  stopMakeClientDevServer,
   suggestMakeClientFolderName,
 } from '../makeClientProject.ts';
 import { DEFAULT_MAKE_CLIENT_TEMPLATE_VERSION } from '../../common/makeClientTemplate.ts';
@@ -1241,6 +1242,45 @@ describe('make-server make client project APIs', () => {
       running: false,
       reason: 'stale-runtime',
     });
+    expect(fs.existsSync(getRuntimeServerInfoPath(projectRoot))).toBe(false);
+    expect(childProcessMock.spawn).not.toHaveBeenCalled();
+  });
+
+  it('keeps runtime info that belongs to another machine', async () => {
+    const projectRoot = createTempRoot('axhub-make-client-foreign-runtime-');
+    const foreignRoot = createTempRoot('axhub-make-client-foreign-runtime-other-');
+    writeMakeClientMarker(projectRoot, 'foreign-runtime-client', 'Foreign Runtime Client');
+    writeMakeClientPackage(projectRoot);
+    writeMakeClientMetadata(projectRoot, 'foreign-runtime-client', 'Foreign Runtime Client');
+    writeServerInfo(projectRoot, 'runtime', {
+      pid: process.pid,
+      port: 51720,
+      host: 'localhost',
+      origin: 'http://127.0.0.1:51720',
+      projectRoot: foreignRoot,
+      startedAt: new Date().toISOString(),
+      timestamp: new Date().toISOString(),
+    });
+    const infoPath = getRuntimeServerInfoPath(projectRoot);
+    const before = fs.readFileSync(infoPath, 'utf8');
+
+    const status = await getMakeClientDevStatus('foreign-runtime-client', projectRoot);
+    const stopped = await stopMakeClientDevServer('foreign-runtime-client', projectRoot);
+
+    expect(status).toMatchObject({
+      projectId: 'foreign-runtime-client',
+      makeClient: true,
+      running: false,
+      reason: 'not-running',
+    });
+    expect(stopped).toMatchObject({
+      stopped: false,
+      status: {
+        running: false,
+        reason: 'not-running',
+      },
+    });
+    expect(fs.readFileSync(infoPath, 'utf8')).toBe(before);
     expect(childProcessMock.spawn).not.toHaveBeenCalled();
   });
 
@@ -1669,7 +1709,7 @@ describe('make-server make client project APIs', () => {
     }
   });
 
-  it('does not require pnpm when npm install succeeds', async () => {
+  it('installs missing node_modules with npm on dev ensure and does not require pnpm', async () => {
     const defaultRoot = createTempRoot();
     writeProjectMetadata(defaultRoot);
     const projectRoot = createTempRoot('axhub-make-client-no-pnpm-npm-fallback-');
@@ -1717,6 +1757,8 @@ describe('make-server make client project APIs', () => {
         body: JSON.stringify({ root: projectRoot }),
       });
       expect(registerResponse.status).toBe(201);
+      expect(fs.existsSync(path.join(projectRoot, 'node_modules', 'vite'))).toBe(false);
+      expect(runLocalCommandMock).not.toHaveBeenCalled();
 
       const ensureResponse = await fetch(`${server.origin}/api/projects/no-pnpm-npm-fallback-client/dev/ensure`, {
         method: 'POST',

@@ -1820,7 +1820,7 @@ export async function getMakeClientDevStatus(
     };
   }
 
-  if (runtime) {
+  if (isSameProjectHealthRuntime(runtime, root)) {
     clearRuntimeServerInfo(root);
     return {
       projectId,
@@ -1859,6 +1859,19 @@ export async function stopMakeClientDevServer(
   }
 
   const runtime = readServerInfo(root, 'runtime');
+  if (runtime && !isSameProjectHealthRuntime(runtime, root)) {
+    return {
+      success: true,
+      projectId,
+      stopped: false,
+      status: {
+        projectId,
+        makeClient: true,
+        running: false,
+        reason: 'not-running',
+      },
+    };
+  }
   if (!runtime || !isSameProjectRuntime(runtime, root) || !isProcessAlive(runtime.pid)) {
     clearRuntimeServerInfo(root);
     return {

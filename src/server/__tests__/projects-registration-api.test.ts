@@ -54,7 +54,7 @@ describe('Make client project registration identity', () => {
     }
   });
 
-  it('suffixes duplicate client ids and preserves independent project scopes', async () => {
+  it('suffixes duplicate client ids in the local registry without rewriting project files', async () => {
     const roots = [
       createTempRoot('axhub-register-id-a-'),
       createTempRoot('axhub-register-id-b-'),
@@ -80,8 +80,9 @@ describe('Make client project registration identity', () => {
       }
       expect(registrations.map(({ response }) => response.status)).toEqual([201, 201, 201]);
       expect(registrations.map(({ payload }) => payload.project.id)).toEqual(['demo', 'demo-2', 'demo-3']);
-      expect(readIdentity(roots[1])).toEqual({ markerId: 'demo-2', metadataId: 'demo-2', name: 'Demo' });
-      expect(readIdentity(roots[2])).toEqual({ markerId: 'demo-3', metadataId: 'demo-3', name: 'Demo' });
+      expect(readIdentity(roots[0])).toEqual({ markerId: 'demo', metadataId: 'demo', name: 'Demo' });
+      expect(readIdentity(roots[1])).toEqual({ markerId: 'demo', metadataId: 'demo', name: 'Demo' });
+      expect(readIdentity(roots[2])).toEqual({ markerId: 'demo', metadataId: 'demo', name: 'Demo' });
 
       const list = await fetch(`${server.origin}/api/projects`).then((response) => response.json());
       expect(list.projects.map((project: { id: string }) => project.id)).toEqual(['demo', 'demo-2', 'demo-3']);

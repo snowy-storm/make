@@ -301,17 +301,17 @@ function addOrUpdateRegistryProjectByRoot(
     error.status = 409;
     throw error;
   }
-  const projectId = allocateRegisteredProjectId(
-    params.id,
-    (candidate) => Boolean(registry.getProject(candidate)),
-  );
   const { identity } = syncProjectIdentitySource(root, {
     metadataPath: params.metadataPath,
     fallback: params,
-    projectId,
   });
+  // Disk id stays in client.json. A colliding id is only suffixed in this machine's registry.
+  const registryId = allocateRegisteredProjectId(
+    identity.id,
+    (candidate) => Boolean(registry.getProject(candidate)),
+  );
   return registry.addProject({
-    id: identity.id,
+    id: registryId,
     name: identity.name,
     root,
     metadataPath: params.metadataPath,
