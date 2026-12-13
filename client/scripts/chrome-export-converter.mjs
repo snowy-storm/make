@@ -168,6 +168,43 @@ function extractHeadContent(html) {
   return { scripts, links };
 }
 
+function isBundledPrototypeStyleHref(href) {
+  return /^(?:\.\/)?style\.css(?:[?#].*)?$/i.test(String(href || '').trim());
+}
+
+/**
+ * 预览页的 origin 不是原站。只保留预览服务能加载的资源：
+ * http(s) 外链，以及导出目录里真实存在的相对路径。
+ * 站点根路径（例如 /output/@nvwa/icon/iconfont.css）会在本地 404，
+ * style.css 已由组件 import './style.css' 引入，都不再注入。
+ */
+function isPreviewLoadableResourceHref(href, sourceDir) {
+  const value = String(href || '').trim();
+  if (!value || value.startsWith('#') || value.startsWith('data:')) return false;
+  if (isBundledPrototypeStyleHref(value)) return false;
+  if (/^https?:\/\//i.test(value)) return true;
+  if (value.startsWith('/') || value.startsWith('//')) return false;
+
+  const relativePath = value.split(/[?#]/)[0];
+  if (!relativePath || path.isAbsolute(relativePath)) return false;
+  if (relativePath.split(/[\\/]/).includes('..')) return false;
+
+  return fs.existsSync(path.resolve(sourceDir, relativePath));
+}
+
+function filterHeadContentForPreview(headContent, sourceDir) {
+  const links = (headContent?.links || []).filter((link) => {
+    const rel = String(link?.rel || 'stylesheet').toLowerCase();
+    if (!rel.split(/\s+/).includes('stylesheet')) return false;
+    return isPreviewLoadableResourceHref(link.href, sourceDir);
+  });
+  const scripts = (headContent?.scripts || []).filter((script) => {
+    if (!script?.src) return Boolean(script?.content);
+    return isPreviewLoadableResourceHref(script.src, sourceDir);
+  });
+  return { scripts, links };
+}
+
 /**
  * 转义文本节点中的花括号
  * 只处理标签之间的文本内容，不处理属性值
@@ -677,7 +714,7 @@ function convertPage(sourcePath, outputDir, pageSlug, displayName) {
 
   const html = fs.readFileSync(htmlPath, 'utf8');
 
-  const headContent = extractHeadContent(html);
+  const headContent = filterHeadContentForPreview(extractHeadContent(html), sourcePath);
   const bodyContent = reconcileImageAssetReferences(
     extractBodyContent(html),
     path.join(sourcePath, 'assets', 'images'),
@@ -887,6 +924,7 @@ export {
   convertHtmlToJSX,
   convertStyleToJSX,
   extractBodyContent,
+  filterHeadContentForPreview,
   generateComponent,
   reconcileImageAssetReferences,
 };
