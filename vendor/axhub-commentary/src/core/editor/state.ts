@@ -13,6 +13,8 @@ import type {
   CommentaryToolbarMode,
   CommentaryImageSource,
   CommentaryPageElementSummary,
+  CommentaryPickMode,
+  CommentarySpatialTarget,
   PrototypeExternalCommentEntry,
 } from '../../web-editor-types';
 import type { WebEditorAgentProvider } from '../../agent-bridge';
@@ -302,6 +304,7 @@ export interface ElementEditMeta {
   skillIds?: string[];
   images: PromptImageAttachment[];
   anchor: MarkerAnchor | null;
+  spatialTarget?: CommentarySpatialTarget | null;
   dirtySince: number | null;
   changeKinds: EditChangeKind[];
   tweakSummaryLines?: string[];
@@ -401,6 +404,8 @@ export interface EditorRuntimeState {
   selectionChromeVisible: boolean;
   inlineTextEditingActive: boolean;
   promptCardVisible: boolean;
+  pickMode: CommentaryPickMode;
+  spatialHighlightElementKey: string | null;
   uiSettings: WebEditorUiSettings;
   agentConversationByScopeKey: Map<string, PageAgentConversationState>;
   agentTaskByElementKey: Map<WebEditorElementKey, ElementAgentTaskState>;
@@ -581,6 +586,8 @@ export function createEditorRuntimeState(): EditorRuntimeState {
     selectionChromeVisible: true,
     inlineTextEditingActive: false,
     promptCardVisible: false,
+    pickMode: 'element',
+    spatialHighlightElementKey: null,
     uiSettings: { ...DEFAULT_WEB_EDITOR_UI_SETTINGS },
     agentConversationByScopeKey: new Map(),
     agentTaskByElementKey: new Map(),

@@ -85,6 +85,10 @@ export interface DevEditorsApi {
     targetRef?: CommentaryExternalEditingTargetRef | null,
   ) => Promise<boolean>;
   getElementPromptText?: (elementKey: string) => string;
+  listPageAnnotations?: () => import('@axhub/commentary').PageAnnotationSummary[];
+  focusPageAnnotation?: (elementKey: string) => boolean;
+  deletePageAnnotation?: (elementKey: string) => boolean;
+  buildSelectedAnnotationsPrompt?: (elementKeys: readonly string[], overallInstruction?: string) => string;
   setNodeEditingState: (
     elementKey: string,
     nextState: CommentaryExternalEditingState,
@@ -191,6 +195,12 @@ export const createEditorModeManager = (initialMode?: EditorMode) => {
       webEditorController.validateExternalEditingTarget(elementKey, targetRef ?? null)
     ),
     getElementPromptText: (elementKey) => webEditorController.getElementPromptText?.(elementKey) ?? '',
+    listPageAnnotations: () => webEditorController.listPageAnnotations?.() ?? [],
+    focusPageAnnotation: (elementKey) => webEditorController.focusPageAnnotation?.(elementKey) ?? false,
+    deletePageAnnotation: (elementKey) => webEditorController.deletePageAnnotation?.(elementKey) ?? false,
+    buildSelectedAnnotationsPrompt: (elementKeys, overallInstruction) => (
+      webEditorController.buildSelectedAnnotationsPrompt?.(elementKeys, overallInstruction) ?? ''
+    ),
     setNodeEditingState: (elementKey, nextState, taskRef, targetRef) => webEditorController.setNodeEditingState(elementKey, nextState, taskRef, targetRef ?? null),
     getCopyPromptText: () => webEditorController.getCopyPromptText?.() ?? '',
     getDecisionDataCount: () => webEditorController.getDecisionDataCount(),

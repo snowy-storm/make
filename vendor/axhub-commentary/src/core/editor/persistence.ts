@@ -53,6 +53,12 @@ import {
   collectAnnotationSourceNodeIdsFromWindow,
   resolveAnnotationTargetIdentity,
 } from './annotation-target';
+import {
+  ensureSpatialAnchor,
+  normalizeSpatialTarget,
+  spatialAnchorIdFromElementKey,
+} from './spatial-target';
+import type { CommentarySpatialTarget } from '../../web-editor-types';
 
 type CachedTweakEntry = {
   summaryLines?: string[];
@@ -76,6 +82,7 @@ type CachedChangeEntry = {
   note?: string;
   skillIds?: string[];
   marker?: CachedMarkerEntry | null;
+  spatialTarget?: CommentarySpatialTarget | null;
   state?: PrototypeEditCommentStatus;
   provider?: string | null;
   requestId?: string | null;
@@ -1300,13 +1307,24 @@ export function createPersistenceService(options: {
     persistCommentStateDocument();
   }
 
+  function isUntrackedEditingState(
+    commentState: PrototypeEditCommentState | null | undefined,
+  ): boolean {
+    if (!commentState || commentState.state !== 'editing') return false;
+    // A running marker needs either a live task or a persisted run identity.
+    // Editing rows saved without one can never be completed by the task monitor.
+    return !commentState.provider && !commentState.sessionId && !commentState.requestId;
+  }
+
   function getCommentTaskState(
     elementKey: WebEditorElementKey,
   ): PrototypeEditCommentStatus | null {
     const normalizedElementKey = normalizeElementRecordKey(elementKey);
     if (!normalizedElementKey) return null;
     const commentId = state.editMetaByKey.get(normalizedElementKey)?.commentId;
-    return commentId ? commentStateByCommentId.get(commentId)?.state ?? null : null;
+    const commentState = commentId ? commentStateByCommentId.get(commentId) : null;
+    if (!commentState || isUntrackedEditingState(commentState)) return null;
+    return commentState.state;
   }
 
   function resetTerminalCommentStateForElement(elementKey: WebEditorElementKey): boolean {
@@ -1454,6 +1472,7 @@ export function createPersistenceService(options: {
           voiceElementKey: meta.voiceElementKey,
           voiceTargetRef: meta.voiceTargetRef,
           voiceTarget: meta.voiceTarget,
+          spatialTarget: meta.spatialTarget ?? null,
           anchorPlacement: meta.anchorPlacement,
           author: meta.author,
           externalComments: meta.externalComments?.map((comment) => ({ ...comment })),
@@ -1592,6 +1611,9 @@ export function createPersistenceService(options: {
           dirtySince: meta.dirtySince,
         };
       }
+      if (meta?.spatialTarget) {
+        entry.spatialTarget = meta.spatialTarget;
+      }
 
       if (!entry.textChange && !entry.styleChanges && !entry.tweak && !entry.note && !(entry.skillIds?.length ?? 0) && !(entry.externalComments?.length ?? 0)) continue;
       entries.push(entry);
@@ -1630,6 +1652,7 @@ export function createPersistenceService(options: {
         voiceElementKey: meta.voiceElementKey,
         voiceTargetRef: meta.voiceTargetRef,
         voiceTarget: meta.voiceTarget,
+        spatialTarget: meta.spatialTarget ?? null,
         anchorPlacement: meta.anchorPlacement,
         author: meta.author,
         externalComments: meta.externalComments?.map((comment) => ({ ...comment })),
@@ -1724,6 +1747,12 @@ export function createPersistenceService(options: {
         continue;
       }
 
+      const restoredSpatialTarget = normalizeSpatialTarget(entry.spatialTarget);
+      const restoredSpatialId = spatialAnchorIdFromElementKey(String(entry.elementKey ?? ''));
+      if (restoredSpatialTarget && restoredSpatialId) {
+        ensureSpatialAnchor(restoredSpatialId, restoredSpatialTarget);
+      }
+
       const annotationPanelIdentity = normalizeAnnotationPanelCacheIdentity(entry.locator);
       if (annotationPanelIdentity && annotationSourceNodeIds && !annotationSourceNodeIds.has(
         annotationPanelIdentity.elementKey.replace(/^annotation-panel:/, ''),
@@ -1733,10 +1762,13 @@ export function createPersistenceService(options: {
       const entryLocator = annotationPanelIdentity?.locator ?? entry.locator;
       const liveIdentity = resolveCommentaryElementIdentity(entryLocator);
       const element = liveIdentity?.element ?? null;
-      const canRestoreWithoutLiveElement = Boolean(annotationPanelIdentity) && Boolean(entry.marker);
+      const canRestoreWithoutLiveElement = Boolean(restoredSpatialTarget && restoredSpatialId)
+        || (Boolean(annotationPanelIdentity) && Boolean(entry.marker));
       if ((!element || !element.isConnected) && !canRestoreWithoutLiveElement) continue;
 
-      const resolvedElementKey = annotationPanelIdentity?.elementKey
+      const resolvedElementKey = restoredSpatialId
+        ? String(entry.elementKey ?? '')
+        : annotationPanelIdentity?.elementKey
         ?? liveIdentity?.elementKey
         ?? locatorKey(entryLocator);
       const resolvedLabel = String(entry.label ?? '').trim() || (
@@ -1762,6 +1794,7 @@ export function createPersistenceService(options: {
         delete meta.skillIds;
       }
       meta.anchor = entry.marker ? normalizeMarkerAnchor(entry.marker) ?? meta.anchor : meta.anchor;
+      meta.spatialTarget = normalizeSpatialTarget(entry.spatialTarget) ?? meta.spatialTarget ?? null;
       meta.voiceCreateOperationId = entry.voiceCreateOperationId;
       meta.voiceElementKey = entry.voiceElementKey;
       meta.voiceTargetRef = entry.voiceTargetRef;

@@ -21,7 +21,17 @@ import {
   getDesignToolExportBlockReason,
   isExportableDesignElement,
 } from '../../design-tool-export';
-import { clearEditorRuntimeRefs, resetEditorTransientState } from './state';
+import { clearEditorRuntimeRefs, DEFAULT_MODIFIERS, resetEditorTransientState } from './state';
+import { createMarkerAnchor } from './marker-anchor';
+import { createSpatialPickController } from './spatial-pick-controller';
+import {
+  createSpatialAnchorId,
+  createSpatialLocator,
+  ensureSpatialAnchor,
+  measureSpatialTarget,
+  spatialElementKey,
+} from './spatial-target';
+import type { CommentaryPickMode, WebEditorElementKey } from '../../web-editor-types';
 import type { EditorLifecycleDeps, ExternalEditingElementTarget } from './contracts';
 import { resolveTextCommentElementMeta, TEXT_COMMENT_TARGET_ATTR } from './text-comment-target';
 import { getGlobalCommentaryTweakProtocol } from '../../tweak/protocol';
@@ -114,6 +124,7 @@ export function createLifecycleService(deps: EditorLifecycleDeps): EditorLifecyc
     (options.agentBridge as { enableContextAppend?: boolean }).enableContextAppend = undefined;
   }
   let inlineTextEditingElement: HTMLElement | null = null;
+  let spatialPickController: ReturnType<typeof createSpatialPickController> | null = null;
   let pendingCommentContextSync = false;
   let routeChangeCleanup: (() => void) | null = null;
   let interactionProfileRestartQueued = false;
@@ -367,6 +378,38 @@ export function createLifecycleService(deps: EditorLifecycleDeps): EditorLifecyc
     }
 
     state.positionTracker?.forceUpdate(true);
+  }
+
+  function settleHostExternalEditing(
+    editingRun: ReturnType<typeof beginHostExternalEditing>,
+    terminalState: 'completed' | 'error',
+  ): void {
+    if (!editingRun) return;
+
+    for (const target of editingRun.targetRefs) {
+      const existing = services.agentBridge.getTaskStateByElementKey?.(target.elementKey) ?? null;
+      const stillRunning = Boolean(
+        existing
+        && existing.origin === 'external-editing'
+        && !existing.dismissed
+        && (existing.status === 'pending' || existing.status === 'created'),
+      );
+      if (stillRunning) {
+        // Host completion uses its own request id. A placeholder task that is
+        // still running would keep the marker spinning after the run ends.
+        services.agentBridge.clearExternalEditingStateByElementKey?.(target.elementKey);
+      }
+      services.persistence.recordCommentTaskState?.(
+        target.elementKey,
+        terminalState,
+        editingRun.taskRef,
+      );
+    }
+
+    services.changes.renderChangeMarkers();
+    state.positionTracker?.forceUpdate(true);
+    state.propertyPanel?.refresh();
+    onStatusChange?.();
   }
 
   let lastHostAiActionError: string | null = null;
@@ -687,6 +730,8 @@ export function createLifecycleService(deps: EditorLifecycleDeps): EditorLifecyc
 
     state.uiResizeCleanup?.();
     state.uiResizeCleanup = null;
+    spatialPickController?.dispose();
+    spatialPickController = null;
 
     state.propertyPanel?.dispose();
     state.propertyPanel = null;
@@ -1507,6 +1552,48 @@ export function createLifecycleService(deps: EditorLifecycleDeps): EditorLifecyc
       markerLayer.hidden = true;
       elements.uiRoot.append(markerLayer);
       state.markerLayer = markerLayer;
+      spatialPickController?.dispose();
+      spatialPickController = createSpatialPickController({
+        container: elements.uiRoot,
+        onCommit: (commit) => {
+          const target = measureSpatialTarget(commit.kind, commit.rect);
+          const anchorId = createSpatialAnchorId();
+          const anchorElement = ensureSpatialAnchor(anchorId, target);
+          const elementKey = spatialElementKey(anchorId) as WebEditorElementKey;
+          const label = commit.kind === 'rect' ? '选框' : '选点';
+          const meta = services.changes.getOrCreateEditMeta(
+            elementKey,
+            createSpatialLocator(anchorId),
+            label,
+          );
+          meta.spatialTarget = target;
+          meta.label = label;
+          const bounds = anchorElement.getBoundingClientRect();
+          meta.anchor = createMarkerAnchor({
+            clientX: bounds.left + bounds.width / 2,
+            clientY: bounds.top + bounds.height / 2,
+            scrollX: window.scrollX,
+            scrollY: window.scrollY,
+            viewportWidth: window.innerWidth,
+            isFixed: false,
+            offsetX: bounds.width / 2,
+            offsetY: bounds.height / 2,
+          });
+          state.pendingMarkerAnchors.set(elementKey, meta.anchor);
+          state.spatialHighlightElementKey = elementKey;
+          state.eventController?.setMode('selecting');
+          services.interaction.handleSelect(
+            anchorElement,
+            DEFAULT_MODIFIERS,
+            {
+              clientX: bounds.left + bounds.width / 2,
+              clientY: bounds.top + bounds.height / 2,
+            },
+          );
+          services.interaction.enterCommentInput('bubble-card');
+          spatialPickController?.setSuspended(true);
+        },
+      });
 
       state.canvasOverlay = createCanvasOverlay({
         container: elements.overlayRoot,
@@ -1522,6 +1609,8 @@ export function createLifecycleService(deps: EditorLifecycleDeps): EditorLifecyc
       const interactionProfile = resolveActiveInteractionProfile();
       const isTextComment = interactionProfile === 'text-comment';
       const initialSelectionModeActive = !isTextComment && options.ui.initialSelectionModeActive;
+      state.pickMode = initialSelectionModeActive ? 'element' : 'off';
+      spatialPickController?.setMode(state.pickMode);
 
       if (isTextComment) {
         const textCommentTarget = document.createElement('div');
@@ -1835,8 +1924,10 @@ export function createLifecycleService(deps: EditorLifecycleDeps): EditorLifecyc
               if (!handled) {
                 const message = lastHostAiActionError || '宿主暂未处理 AI 执行请求。';
                 markHostExternalEditingError(editingRun, message);
+                settleHostExternalEditing(editingRun, 'error');
                 throw new Error(message);
               }
+              settleHostExternalEditing(editingRun, 'completed');
               return;
             }
             const targetElements = resolvePromptTargets(element);
@@ -1860,8 +1951,10 @@ export function createLifecycleService(deps: EditorLifecycleDeps): EditorLifecyc
               if (!handled) {
                 const message = lastHostAiActionError || '宿主暂未处理 AI 执行请求。';
                 markHostExternalEditingError(editingRun, message);
+                settleHostExternalEditing(editingRun, 'error');
                 throw new Error(message);
               }
+              settleHostExternalEditing(editingRun, 'completed');
               return;
             }
             if (!element?.isConnected) {
@@ -2161,9 +2254,24 @@ export function createLifecycleService(deps: EditorLifecycleDeps): EditorLifecyc
           onPromptCardVisibleChange: (visible) => {
             if (state.promptCardVisible === visible) return;
             state.promptCardVisible = visible;
+            spatialPickController?.setSuspended(visible);
             services.changes.renderChangeMarkers();
             state.positionTracker?.forceUpdate(true);
             onStatusChange?.();
+          },
+          onPickModeChange: (mode: CommentaryPickMode) => {
+            state.pickMode = mode;
+            spatialPickController?.setMode(mode);
+            if (!state.eventController || isTextComment) return;
+            if (mode === 'point' || mode === 'rect') {
+              state.eventController.setMode('interaction', { allowPageInteraction: false });
+              return;
+            }
+            if (mode === 'element') {
+              const selectedElement = state.selectedElement;
+              const hasSelection = !!selectedElement && selectedElement.isConnected;
+              state.eventController.setMode(hasSelection ? 'selecting' : 'hover');
+            }
           },
           onToggleSelectionMode: (enabled, toggleOptions) => {
             if (!state.eventController) {
@@ -2174,6 +2282,11 @@ export function createLifecycleService(deps: EditorLifecycleDeps): EditorLifecyc
               state.eventController.setMode('interaction', {
                 allowPageInteraction: true,
               });
+              return;
+            }
+
+            if (state.pickMode === 'point' || state.pickMode === 'rect') {
+              state.eventController.setMode('interaction', { allowPageInteraction: false });
               return;
             }
 
@@ -2302,6 +2415,8 @@ export function createLifecycleService(deps: EditorLifecycleDeps): EditorLifecyc
 
     state.uiResizeCleanup?.();
     state.uiResizeCleanup = null;
+    spatialPickController?.dispose();
+    spatialPickController = null;
 
     state.tokensService?.dispose();
     state.tokensService = null;
@@ -2629,6 +2744,8 @@ export function createLifecycleService(deps: EditorLifecycleDeps): EditorLifecyc
     state.tokensService = null;
     state.uiResizeCleanup?.();
     state.uiResizeCleanup = null;
+    spatialPickController?.dispose();
+    spatialPickController = null;
 
     // Tear down the shadow host so start() can do a clean mount.
     state.shadowHost?.dispose();

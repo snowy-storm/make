@@ -24,6 +24,7 @@ import type {
   CommentaryVoiceTargets,
   CommentaryVoiceTargetsListener,
   CommentaryExternalEditingStateResult,
+  PageAnnotationSummary,
   CommentaryExternalEditingTargetRef,
   SelectedElementSummary,
   WebEditorElementKey,
@@ -36,6 +37,15 @@ import {
   WEB_EDITOR_V2_VERSION,
 } from '../../constants';
 import { createElementLocator, locateElement } from '../locator';
+import {
+  ensureSpatialAnchor,
+  isSpatialElementKey,
+  removeSpatialAnchorByElementKey,
+  spatialAnchorIdFromElementKey,
+  spatialElementKey,
+  readSpatialAnchorId,
+  hydrateSpatialTarget,
+} from './spatial-target';
 import { generateFullElementLabel, generateStableElementKey } from '../element-key';
 import {
   createCommentaryVoiceTarget,
@@ -422,6 +432,7 @@ export function createCommentary(options: CommentaryInitOptions = {}): Commentar
       pageZoomEnabled: false,
       copySkillInstallPromptDisabled: true,
       selectionModeActive: resolvedOptions.ui.initialSelectionModeActive,
+      pickMode: resolvedOptions.ui.initialSelectionModeActive ? 'element' : 'off',
       fullExitAvailable: false,
       annotationEnabled: false,
       annotationEnableAvailable: false,
@@ -1426,6 +1437,100 @@ export function createCommentary(options: CommentaryInitOptions = {}): Commentar
     return result;
   }
 
+  function listPageAnnotations(): PageAnnotationSummary[] {
+    for (const meta of state.editMetaByKey.values()) hydrateSpatialTarget(meta);
+    return Array.from(state.editMetaByKey.values())
+      .filter((meta) => {
+        const hasNote = Boolean(String(meta.note ?? '').trim());
+        const hasImages = meta.images.length > 0;
+        const hasExternal = (meta.externalComments?.length ?? 0) > 0;
+        return hasNote || hasImages || hasExternal;
+      })
+      .sort((left, right) => Number(left.dirtySince ?? 0) - Number(right.dirtySince ?? 0))
+      .map((meta) => {
+        const task = state.externalEditingTaskByElementKey.get(meta.elementKey)
+          ?? state.agentTaskByElementKey.get(meta.elementKey)
+          ?? null;
+        const persisted = persistence?.getCommentTaskState?.(meta.elementKey) ?? null;
+        const taskState = task && !task.dismissed
+          ? (task.status === 'pending' || task.status === 'created'
+            ? 'editing'
+            : task.status === 'completed' || task.status === 'error'
+              ? task.status
+              : 'idle')
+          : persisted === 'editing' || persisted === 'completed' || persisted === 'error'
+            ? persisted
+            : 'idle';
+        return {
+          elementKey: String(meta.elementKey),
+          commentId: meta.commentId,
+          kind: meta.spatialTarget?.kind === 'point' || meta.spatialTarget?.kind === 'rect'
+            ? meta.spatialTarget.kind
+            : 'element',
+          label: meta.label,
+          note: String(meta.note ?? '').trim(),
+          taskState,
+        };
+      });
+  }
+
+  function focusPageAnnotation(elementKey: string): boolean {
+    const normalizedKey = String(elementKey ?? '').trim();
+    const meta = normalizedKey ? state.editMetaByKey.get(normalizedKey) ?? null : null;
+    if (!meta) return false;
+    state.spatialHighlightElementKey = normalizedKey;
+    let element: Element | null = null;
+    if (meta.spatialTarget) {
+      const anchorId = spatialAnchorIdFromElementKey(normalizedKey);
+      element = anchorId ? ensureSpatialAnchor(anchorId, meta.spatialTarget) : null;
+    } else {
+      try {
+        element = locateElement(meta.locator);
+      } catch {
+        element = null;
+      }
+    }
+    if (!element?.isConnected || !interaction) return false;
+    if (element instanceof HTMLElement) {
+      element.scrollIntoView({ block: 'center', inline: 'center' });
+    }
+    const rect = element.getBoundingClientRect();
+    state.eventController?.setMode('selecting');
+    void interaction.handleSelect(element, DEFAULT_MODIFIERS, {
+      clientX: rect.left + rect.width / 2,
+      clientY: rect.top + rect.height / 2,
+    });
+    interaction.enterCommentInput('bubble-card');
+    changes.renderChangeMarkers();
+    return true;
+  }
+
+  function deletePageAnnotation(elementKey: string): boolean {
+    const normalizedKey = String(elementKey ?? '').trim();
+    const meta = normalizedKey ? state.editMetaByKey.get(normalizedKey) ?? null : null;
+    if (!meta) return false;
+    if (isSpatialElementKey(normalizedKey) || meta.spatialTarget) {
+      persistence?.clearCommentRecord?.(normalizedKey as WebEditorElementKey);
+      state.editMetaByKey.delete(normalizedKey);
+      state.pendingMarkerAnchors.delete(normalizedKey);
+      state.processedEditTimestampsByKey.delete(normalizedKey);
+      removeSpatialAnchorByElementKey(normalizedKey);
+      if (state.spatialHighlightElementKey === normalizedKey) {
+        state.spatialHighlightElementKey = null;
+      }
+      const selectedId = readSpatialAnchorId(state.selectedElement);
+      if (selectedId && spatialElementKey(selectedId) === normalizedKey) {
+        interaction?.clearSelection();
+      }
+      persistence?.scheduleWrite();
+      changes.renderChangeMarkers();
+      notifyStatusChange();
+      return true;
+    }
+    void clearElementEdits(normalizedKey);
+    return true;
+  }
+
   function destroy(): void {
     if (destroyed) return;
     destroyed = true;
@@ -1485,6 +1590,12 @@ export function createCommentary(options: CommentaryInitOptions = {}): Commentar
     setNodeEditingState,
     getCopyPromptText: () => summaries.buildCopyPrompt(),
     getElementPromptText: (elementKey) => summaries.buildSaveRunPromptForElementKey(elementKey),
+    listPageAnnotations,
+    focusPageAnnotation,
+    deletePageAnnotation,
+    buildSelectedAnnotationsPrompt: (elementKeys, overallInstruction) => (
+      summaries.buildSelectedAnnotationsPrompt(elementKeys, overallInstruction)
+    ),
   };
 }
 

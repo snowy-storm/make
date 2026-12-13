@@ -60,6 +60,7 @@ import {
 import type { BreadcrumbsHandle, PromptCardSize, PromptCardViewProps } from './types';
 import { formatModifierShortcutLabel } from '../../core/editor/comment-shortcut-settings';
 import { createElementLocator, locateElement } from '../../core/locator';
+import { isSpatialAnchorElement } from '../../core/editor/spatial-target';
 import type { ElementLocator } from '../../web-editor-types';
 import { resolveCspNonce } from '../csp-nonce';
 import { groupExternalCommentsByAuthor } from '../../external-comments';
@@ -1155,6 +1156,7 @@ export const PromptCardView = React.forwardRef<BreadcrumbsHandle, PromptCardView
     };
     const showPromptTextInput = false;
     const isCurrentAnnotationPanelTarget = isAnnotationPanelTarget(currentTarget);
+    const isSpatialTarget = isSpatialAnchorElement(currentTarget);
     const showAnnotationMarkdownEditorButton = Boolean(
       options.showAnnotationMarkdownEditor !== false &&
         annotationEnabled &&
@@ -1189,6 +1191,7 @@ export const PromptCardView = React.forwardRef<BreadcrumbsHandle, PromptCardView
         styleDesignEnabled &&
         !isAnnotationSession &&
         !isCurrentAnnotationPanelTarget &&
+        !isSpatialTarget &&
         !textCommentMode,
     );
     const styleEditorToggleTitle = bubbleStyleEditorOpen ? '关闭样式编辑' : '打开样式编辑';
@@ -1443,7 +1446,8 @@ export const PromptCardView = React.forwardRef<BreadcrumbsHandle, PromptCardView
             !hasElementTools &&
             !isAnnotationSession &&
             !textCommentMode &&
-            !isCurrentAnnotationPanelTarget ? (
+            !isCurrentAnnotationPanelTarget &&
+            !isSpatialTarget ? (
               <IconActionButton
                 title={styleEditorToggleTitle}
                 icon={<FormatPainterOutlined />}

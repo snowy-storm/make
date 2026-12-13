@@ -338,6 +338,18 @@ const editorBridge = {
   getElementPromptText(elementKey: string) {
     return commentEditor?.getElementPromptText?.(elementKey) ?? '';
   },
+  listPageAnnotations() {
+    return commentEditor?.listPageAnnotations?.() ?? [];
+  },
+  focusPageAnnotation(elementKey: string) {
+    return commentEditor?.focusPageAnnotation?.(elementKey) ?? false;
+  },
+  deletePageAnnotation(elementKey: string) {
+    return commentEditor?.deletePageAnnotation?.(elementKey) ?? false;
+  },
+  buildSelectedAnnotationsPrompt(elementKeys: readonly string[], overallInstruction?: string) {
+    return commentEditor?.buildSelectedAnnotationsPrompt?.(elementKeys, overallInstruction) ?? '';
+  },
   getEditedSnapshot() {
     return commentEditor?.getEditedSnapshot?.() ?? null;
   },
@@ -417,6 +429,7 @@ function postPrototypeEditorState(payload: {
   handled?: boolean;
   error?: string;
   promptText?: string;
+  pageAnnotations?: Array<Record<string, unknown>>;
   saveDraft?: QuickEditSaveDraft | null;
   savePreflight?: QuickEditSavePreflight;
   saveCommitResult?: QuickEditSaveCommitResult;
@@ -435,6 +448,7 @@ function postPrototypeEditorState(payload: {
     ...(typeof payload.handled === 'boolean' ? { handled: payload.handled } : {}),
     ...(payload.error ? { error: payload.error } : {}),
     ...(payload.promptText ? { promptText: payload.promptText } : {}),
+    ...(Array.isArray(payload.pageAnnotations) ? { pageAnnotations: payload.pageAnnotations } : {}),
     ...(payload.saveDraft !== undefined ? { saveDraft: payload.saveDraft } : {}),
     ...(payload.savePreflight ? { savePreflight: payload.savePreflight } : {}),
     ...(payload.saveCommitResult ? { saveCommitResult: payload.saveCommitResult } : {}),
@@ -718,6 +732,46 @@ function installParentEditorBridge() {
         requestId: data.requestId,
         success: true,
       });
+      return;
+    }
+
+    if (event.data.type === 'AXHUB_PROTOTYPE_EDITOR_PAGE_ANNOTATIONS') {
+      const operation = String(data.operation || 'list');
+      const elementKey = String(data.elementKey || '');
+      const elementKeys = Array.isArray(data.elementKeys)
+        ? data.elementKeys.map((key: unknown) => String(key || '').trim()).filter(Boolean)
+        : [];
+      const overallInstruction = String(data.overallInstruction || '').trim();
+      if (operation === 'focus') {
+        postPrototypeEditorState({
+          requestId: data.requestId,
+          success: true,
+          handled: editorBridge.focusPageAnnotation(elementKey),
+        });
+      } else if (operation === 'delete') {
+        postPrototypeEditorState({
+          requestId: data.requestId,
+          success: true,
+          handled: editorBridge.deletePageAnnotation(elementKey),
+          pageAnnotations: editorBridge.listPageAnnotations() as Array<Record<string, unknown>>,
+        });
+      } else if (operation === 'prompt') {
+        const promptText = elementKeys.length === 1 && !overallInstruction
+          ? editorBridge.getElementPromptText(elementKeys[0])
+          : editorBridge.buildSelectedAnnotationsPrompt(elementKeys, overallInstruction);
+        postPrototypeEditorState({
+          requestId: data.requestId,
+          success: true,
+          handled: Boolean(promptText.trim()),
+          promptText,
+        });
+      } else {
+        postPrototypeEditorState({
+          requestId: data.requestId,
+          success: true,
+          pageAnnotations: editorBridge.listPageAnnotations() as Array<Record<string, unknown>>,
+        });
+      }
       return;
     }
 

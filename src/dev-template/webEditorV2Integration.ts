@@ -176,6 +176,10 @@ export interface WebEditorV2Controller {
   isPanelOnlyMode: () => boolean;
   getCopyPromptText?: () => string;
   getElementPromptText?: (elementKey: string) => string;
+  listPageAnnotations?: () => import('@axhub/commentary').PageAnnotationSummary[];
+  focusPageAnnotation?: (elementKey: string) => boolean;
+  deletePageAnnotation?: (elementKey: string) => boolean;
+  buildSelectedAnnotationsPrompt?: (elementKeys: readonly string[], overallInstruction?: string) => string;
   getDecisionDataCount: () => number;
 }
 
@@ -1635,6 +1639,7 @@ function buildFallbackHostToolbarState(toolbarMode: CommentaryToolbarMode = 'inl
     pageZoomEnabled: false,
     copySkillInstallPromptDisabled: true,
     selectionModeActive: true,
+    pickMode: 'element',
     fullExitAvailable: false,
     annotationEnabled: false,
     annotationEnableAvailable: false,
@@ -2668,6 +2673,12 @@ export const createWebEditorV2Controller = (
     isPanelOnlyMode: () => editor?.getState().panelOnlyMode ?? false,
     getCopyPromptText: () => editor?.getCopyPromptText?.() ?? '',
     getElementPromptText: (elementKey) => editor?.getElementPromptText?.(elementKey) ?? '',
+    listPageAnnotations: () => editor?.listPageAnnotations?.() ?? [],
+    focusPageAnnotation: (elementKey) => editor?.focusPageAnnotation?.(elementKey) ?? false,
+    deletePageAnnotation: (elementKey) => editor?.deletePageAnnotation?.(elementKey) ?? false,
+    buildSelectedAnnotationsPrompt: (elementKeys, overallInstruction) => (
+      editor?.buildSelectedAnnotationsPrompt?.(elementKeys, overallInstruction) ?? ''
+    ),
     getDecisionDataCount: () => countPageDecisionData(),
   };
 };

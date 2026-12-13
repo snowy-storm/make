@@ -29,6 +29,8 @@ import {
   deserializePromptCardSkillSelection,
   mergePromptCardSkillsIntoPromptNote,
 } from '../../ui/runtime/prompt-card-skills';
+import { hydrateSpatialTarget, spatialTargetPixelSize } from './spatial-target';
+import type { CommentarySpatialTarget } from '../../web-editor-types';
 import {
   ANNOTATION_PANEL_NODE_ID_ATTR,
   ANNOTATION_PANEL_TARGET_ATTR,
@@ -55,6 +57,7 @@ type SaveRunCommentMeta = {
   imageAssetPaths: string[];
   targetScreenshotAssetPath: string;
   dirtySince: number;
+  spatialTarget?: import('../../web-editor-types').CommentarySpatialTarget | null;
 };
 
 type CopyPromptPersistedCommentMeta = {
@@ -858,6 +861,10 @@ export function createEditorSummariesService(options: {
     };
   }
 
+  function hydrateStoredSpatialTargets(): void {
+    for (const meta of state.editMetaByKey.values()) hydrateSpatialTarget(meta);
+  }
+
   function collectNoteOnlyMetas(summarizedKeys: ReadonlySet<string>): Array<{
     elementKey: string;
     label: string;
@@ -868,7 +875,9 @@ export function createEditorSummariesService(options: {
     imageAssetPaths: string[];
     targetScreenshotAssetPath: string;
     dirtySince: number;
+    spatialTarget?: CommentarySpatialTarget | null;
   }> {
+    hydrateStoredSpatialTargets();
     return Array.from(state.editMetaByKey.values())
       .filter((meta) => !isCompletedCurrentPageComment(meta.elementKey))
       .map((meta) => ({
@@ -881,6 +890,7 @@ export function createEditorSummariesService(options: {
         imageAssetPaths: collectPromptImageAssetPaths(meta.images),
         targetScreenshotAssetPath: collectPromptTargetScreenshotAssetPath(meta.images),
         dirtySince: Number(meta.dirtySince ?? 0),
+        spatialTarget: meta.spatialTarget ?? null,
       }))
       .filter(
         (meta) =>
@@ -905,7 +915,9 @@ export function createEditorSummariesService(options: {
     imageAssetPaths: string[];
     targetScreenshotAssetPath: string;
     dirtySince: number;
+    spatialTarget?: CommentarySpatialTarget | null;
   }> {
+    hydrateStoredSpatialTargets();
     return Array.from(state.editMetaByKey.values())
       .filter((meta) => !isCompletedCurrentPageComment(meta.elementKey))
       .map((meta) => ({
@@ -921,6 +933,7 @@ export function createEditorSummariesService(options: {
         imageAssetPaths: collectPromptImageAssetPaths(meta.images),
         targetScreenshotAssetPath: collectPromptTargetScreenshotAssetPath(meta.images),
         dirtySince: Number(meta.dirtySince ?? 0),
+        spatialTarget: meta.spatialTarget ?? null,
       }))
       .filter(
         (meta) =>
@@ -1049,6 +1062,19 @@ export function createEditorSummariesService(options: {
     );
   }
 
+  function appendSpatialPromptLines(lines: string[], target: CommentarySpatialTarget): void {
+    const kindLabel = target.kind === 'point' ? '点' : '区域';
+    lines.push(`  - 落点类型: ${kindLabel}`);
+    lines.push(
+      `  - 页面位置: 横向 ${(target.x * 100).toFixed(1)}%，纵向 ${(target.y * 100).toFixed(1)}%`,
+    );
+    if (target.kind === 'rect') {
+      const pixels = spatialTargetPixelSize(target);
+      lines.push(`  - 区域大小: 宽约 ${pixels.width}px，高约 ${pixels.height}px`);
+    }
+    lines.push('  - 定位说明: 这是放置说明。请在该位置新增或调整内容，不要把标注锚点本身当作修改对象。');
+  }
+
   function appendChangeItem(
     lines: string[],
     params: {
@@ -1062,6 +1088,7 @@ export function createEditorSummariesService(options: {
       targetScreenshotAssetPath?: string;
       actions: string[];
       note?: string;
+      spatialTarget?: CommentarySpatialTarget | null;
     },
   ): void {
     const annotationContext = resolveAnnotationPromptContext(params.locator);
@@ -1072,7 +1099,9 @@ export function createEditorSummariesService(options: {
     const selectorPath = formatSelectorPath(params.locator);
 
     lines.push(`- 修改项 ${params.index}`);
-    if (annotationContext) {
+    if (params.spatialTarget) {
+      appendSpatialPromptLines(lines, params.spatialTarget);
+    } else if (annotationContext) {
       appendAnnotationPromptContext(lines, annotationContext);
     } else {
       if (snapshot.tagName) lines.push(`  - 当前元素标签: ${snapshot.tagName}`);
@@ -1420,6 +1449,7 @@ export function createEditorSummariesService(options: {
           imageAssetPaths: meta.imageAssetPaths,
           targetScreenshotAssetPath: meta.targetScreenshotAssetPath,
           note: meta.note,
+          spatialTarget: meta.spatialTarget,
         });
       }
       itemIndex += 1;
@@ -1515,13 +1545,15 @@ export function createEditorSummariesService(options: {
   }
 
   function buildSaveRunPromptFromParts(params: {
-    mode?: 'initial' | 'append';
+    mode?: 'initial' | 'append' | 'batch';
+    overallInstruction?: string;
     summaries: ReturnType<typeof aggregateTransactionsByElement>;
     commentOnlyMetas: SaveRunCommentMeta[];
     moveSummaries: readonly MoveSummary[];
   }): string {
     const { summaries, commentOnlyMetas, moveSummaries } = params;
     const mode = params.mode ?? 'initial';
+    const overallInstruction = String(params.overallInstruction ?? '').trim();
     if (summaries.length === 0 && commentOnlyMetas.length === 0 && moveSummaries.length === 0)
       return '';
 
@@ -1531,12 +1563,23 @@ export function createEditorSummariesService(options: {
 
     if (mode === 'append') {
       lines.push('继续修改。不要提问，直接执行。');
+    } else if (mode === 'batch') {
+      lines.push('请把选定标注和整体指令合成一个意图后，直接修改当前页面。不要提问。');
+      lines.push('整体指令用来说明这几条如何配合。');
+      lines.push(overallInstruction
+        ? '请按整体指令统筹这些标注。'
+        : '整体指令为空时，按各条原文执行，并保持它们在同一页面上一致。');
+      lines.push('');
+      lines.push('整体指令:');
+      lines.push(overallInstruction || '（无）');
     } else {
       lines.push(
         '请直接执行以下代码修改。要求：尽快处理，简洁回复（只列改了什么文件和结果），不要和用户交互提问，不使用非必要的技能和 MCP。完成后回复完成即可，阻塞时简短说明。',
       );
     }
-    lines.push('收到消息后，按以下格式立即回复：我开始修改 xxx 节点');
+    if (mode !== 'batch') {
+      lines.push('收到消息后，按以下格式立即回复：我开始修改 xxx 节点');
+    }
     lines.push('');
     appendPromptContextSection(lines, {
       includePageUrl: true,
@@ -1571,6 +1614,7 @@ export function createEditorSummariesService(options: {
         targetScreenshotAssetPath,
         actions,
         note,
+        spatialTarget: meta?.spatialTarget,
       });
       itemIndex += 1;
     }
@@ -1594,6 +1638,7 @@ export function createEditorSummariesService(options: {
           targetScreenshotAssetPath: meta.targetScreenshotAssetPath,
           actions,
           note: meta.note,
+          spatialTarget: meta.spatialTarget,
         });
       }
       itemIndex += 1;
@@ -1648,6 +1693,34 @@ export function createEditorSummariesService(options: {
     );
     return buildSaveRunPromptFromParts({
       mode: 'append',
+      summaries,
+      commentOnlyMetas,
+      moveSummaries,
+    });
+  }
+
+  function buildSelectedAnnotationsPrompt(
+    elementKeys: readonly string[],
+    overallInstruction?: string,
+  ): string {
+    const selectedKeys = new Set(
+      elementKeys.map((key) => String(key ?? '').trim()).filter(Boolean),
+    );
+    if (selectedKeys.size === 0) return '';
+
+    const undoStack = getActiveTransactions();
+    const summaries = aggregateTransactionsByElement(undoStack).filter((summary) =>
+      selectedKeys.has(String(summary.elementKey)),
+    );
+    const commentOnlyMetas = collectSaveRunCommentOnlyMetas(
+      new Set(summaries.map((summary) => String(summary.elementKey))),
+    ).filter((meta) => selectedKeys.has(meta.elementKey));
+    const moveSummaries = collectMoveSummariesWithKeys(undoStack)
+      .filter((summary) => selectedKeys.has(summary.elementKey))
+      .map(({ elementKey: _elementKey, ...summary }) => summary);
+    return buildSaveRunPromptFromParts({
+      mode: 'batch',
+      overallInstruction,
       summaries,
       commentOnlyMetas,
       moveSummaries,
@@ -1782,6 +1855,7 @@ export function createEditorSummariesService(options: {
     buildAppendSaveRunPrompt,
     buildSaveRunPromptForElement,
     buildSaveRunPromptForElementKey,
+    buildSelectedAnnotationsPrompt,
     buildAppendSaveRunPromptForElement,
     buildCopyPrompt,
     getCopyPromptContext,

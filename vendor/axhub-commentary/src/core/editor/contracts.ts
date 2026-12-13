@@ -155,6 +155,7 @@ export interface EditorSummariesService {
   buildAppendSaveRunPrompt(): string;
   buildSaveRunPromptForElement(element: Element | null): string;
   buildSaveRunPromptForElementKey(elementKey: string | null | undefined): string;
+  buildSelectedAnnotationsPrompt(elementKeys: readonly string[], overallInstruction?: string): string;
   buildAppendSaveRunPromptForElement(element: Element | null): string;
   buildCopyPrompt(): string;
   getCopyPromptContext(): CommentaryCopyPromptContext | null;
@@ -213,6 +214,7 @@ export interface EditorChangesService {
   markElementEditsHandled(element: Element): void;
   markElementEditsHandledByKey(target: ExternalEditingElementTarget): void;
   clearElementEditMeta(element: Element | null): void;
+  discardEmptySpatialTarget(element: Element | null): void;
   clearAllEditMeta(): void;
   getSelectedElementNote(): string;
   setChangeMarkersVisible(visible: boolean, options?: { persist?: boolean }): void;

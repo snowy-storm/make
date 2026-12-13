@@ -161,6 +161,7 @@ export function createWebEditorUiRuntime(options: WebEditorUiRuntimeOptions): We
     pageZoomEnabled: false,
     copySkillInstallPromptDisabled: true,
     selectionModeActive: options.initialSelectionModeActive ?? true,
+    pickMode: (options.initialSelectionModeActive ?? true) ? 'element' as const : 'off' as const,
     fullExitAvailable: false,
     annotationEnabled: false,
     annotationEnableAvailable: false,

@@ -2,6 +2,7 @@ import PresentationToolbar from './PresentationToolbar';
 import ResponsiveSidebarTriggerButton from '../sidebar/ResponsiveSidebarTriggerButton';
 import ContentAreaView from './ContentAreaView';
 import UiReviewPanel from './UiReviewPanel';
+import PageAnnotationPanel from './PageAnnotationPanel';
 import type {
     PresentationAreaLegacyProps,
     PresentationAreaProps,
@@ -120,6 +121,8 @@ export default function PresentationArea(rawProps: PresentationAreaProps) {
                     quickEditRuntimeStatus={props.quickEditRuntimeStatus}
                     exportAvailability={props.exportAvailability}
                     hostToolbarState={props.hostToolbarState}
+                    pageAnnotationPanelOpen={props.pageAnnotationPanelOpen}
+                    onTogglePageAnnotationPanel={props.handleTogglePageAnnotationPanel}
                     prototypeDecisionDataAvailable={props.prototypeDecisionDataAvailable}
                     handleRunHostToolbarAction={props.handleRunHostToolbarAction}
                     handleRunQuickEditSaveAction={props.handleRunQuickEditSaveAction}
@@ -268,6 +271,18 @@ export default function PresentationArea(rawProps: PresentationAreaProps) {
                         onSubmitCanvasAssistantPrompt={props.onSubmitCanvasAssistantPrompt}
                     />
                 </div>
+                {isPreviewContentMode && props.pageAnnotationPanelOpen ? (
+                    <PageAnnotationPanel
+                        annotations={props.pageAnnotations || []}
+                        executing={props.pageAnnotationExecuting}
+                        onClose={() => props.handleTogglePageAnnotationPanel?.()}
+                        onFocus={(elementKey) => props.handleFocusPageAnnotation?.(elementKey)}
+                        onDelete={(elementKey) => props.handleDeletePageAnnotation?.(elementKey)}
+                        onExecute={(elementKeys, overallInstruction) => (
+                            props.handleExecutePageAnnotations?.(elementKeys, overallInstruction)
+                        )}
+                    />
+                ) : null}
                 {shouldShowAssistantPanel ? (
                     <UiReviewPanel
                         reports={props.reviewReports || []}

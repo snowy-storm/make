@@ -45,6 +45,7 @@ import type {
     CommentaryPageElementStructureQuery,
     CommentaryHostToolbarAction,
     CommentaryHostToolbarState,
+    PageAnnotationSummary,
     CommentaryVoiceCommentOptions,
 } from '@/common/web-editor-types';
 import type {
@@ -418,6 +419,9 @@ export function useIndexPagePreviewActions(params: any) {
     const previousReviewPrototypeIdentityRef = useRef('');
     const [quickEditPromptCopying, setQuickEditPromptCopying] = useState(false);
     const [hostToolbarState, setHostToolbarState] = useState<CommentaryHostToolbarState | null>(null);
+    const [pageAnnotations, setPageAnnotations] = useState<PageAnnotationSummary[]>([]);
+    const [pageAnnotationPanelDismissed, setPageAnnotationPanelDismissed] = useState(false);
+    const [pageAnnotationExecuting, setPageAnnotationExecuting] = useState(false);
     const [prototypeDecisionDataAvailable, setPrototypeDecisionDataAvailable] = useState(false);
     const hostToolbarStateRef = useRef(hostToolbarState);
     const annotationDirectRunRegistryRef = useRef(createAnnotationDirectRunRegistry());
@@ -816,6 +820,7 @@ export function useIndexPagePreviewActions(params: any) {
         setHostToolbarState: setTrackedHostToolbarState,
     });
     const getPrototypeEditorApi = prototypeEditorBridgeActions.getPrototypeEditorApi;
+    const postPrototypePageAnnotationCommand = prototypeEditorBridgeActions.postPrototypePageAnnotationCommand;
     const getPrototypeEditorVoiceTarget = prototypeEditorBridgeActions.getPrototypeEditorVoiceTarget;
     const getCommentaryVoiceEditorApi = useCallback((): HostToolbarEditorsApi | null => {
         const iframe = getPrimaryPreviewIframe();
@@ -1912,10 +1917,21 @@ export function useIndexPagePreviewActions(params: any) {
                     setHostToolbarState((previousState) => resolveHostToolbarStateForDisplay(previousState, nextState, isDarkMode));
                     return true;
                 }
+                if (nextAction.type === 'set-pick-mode') {
+                    const nextState = {
+                        ...(hostToolbarStateRef.current ?? createDefaultHostToolbarState()),
+                        pickMode: nextAction.mode,
+                        selectionModeActive: nextAction.mode === 'element',
+                    };
+                    hostToolbarStateRef.current = resolveHostToolbarStateForDisplay(hostToolbarStateRef.current, nextState, isDarkMode);
+                    setHostToolbarState((previousState) => resolveHostToolbarStateForDisplay(previousState, nextState, isDarkMode));
+                    return true;
+                }
                 if (nextAction.type === 'toggle-selection-mode') {
                     const nextState = {
                         ...(hostToolbarStateRef.current ?? createDefaultHostToolbarState()),
                         selectionModeActive: nextAction.active ?? !(hostToolbarStateRef.current?.selectionModeActive ?? true),
+                        pickMode: (nextAction.active ?? !(hostToolbarStateRef.current?.selectionModeActive ?? true)) ? 'element' as const : 'off' as const,
                     };
                     hostToolbarStateRef.current = resolveHostToolbarStateForDisplay(hostToolbarStateRef.current, nextState, isDarkMode);
                     setHostToolbarState((previousState) => resolveHostToolbarStateForDisplay(previousState, nextState, isDarkMode));
@@ -2054,6 +2070,35 @@ export function useIndexPagePreviewActions(params: any) {
             ? { ...action, darkMode: typeof action.darkMode === 'boolean' ? action.darkMode : !isDarkMode }
             : action;
         const runResolvedHostToolbarAction = async (nextAction: CommentaryHostToolbarAction) => {
+            if (nextAction.type === 'execute-page-annotations') {
+                const elementKeys = nextAction.elementKeys
+                    .map((key) => String(key || '').trim())
+                    .filter(Boolean);
+                const overallInstruction = String(nextAction.overallInstruction || '').trim();
+                if (elementKeys.length === 0) return false;
+                const editors = getPrototypeEditorApi();
+                const primaryIframe = getPrimaryPreviewIframe();
+                const promptText = editors
+                    ? (elementKeys.length === 1 && !overallInstruction
+                        ? editors.getElementPromptText?.(elementKeys[0]) ?? ''
+                        : editors.buildSelectedAnnotationsPrompt?.(elementKeys, overallInstruction) ?? '')
+                    : primaryIframe
+                        ? (await postPrototypePageAnnotationCommand(primaryIframe, {
+                            operation: 'prompt',
+                            elementKeys,
+                            overallInstruction,
+                        }))?.promptText ?? ''
+                        : '';
+                if (!String(promptText || '').trim()) return false;
+                return runAnnotationAcpChatPrompt({
+                    promptText,
+                    editingTargets: buildAnnotationDirectRunEditingTargets(
+                        'primary',
+                        getPrimaryPreviewIframe(),
+                        elementKeys.map((elementKey) => ({ elementKey })),
+                    ),
+                });
+            }
             if (nextAction.type === 'toggle-selection-mode' && nextAction.active === false) {
                 getPreviewIframes().forEach((iframe) => {
                     exitQuickEditRuntime(iframe);
@@ -2085,7 +2130,7 @@ export function useIndexPagePreviewActions(params: any) {
                 return true;
             }
             const shouldFanOutPrototypeToolbarToggle = quickEditRuntimeActiveRef.current
-                && (nextAction.type === 'toggle-selection-mode' || nextAction.type === 'toggle-target-screenshot');
+                && (nextAction.type === 'toggle-selection-mode' || nextAction.type === 'set-pick-mode' || nextAction.type === 'toggle-target-screenshot');
             if (shouldFanOutPrototypeToolbarToggle) {
                 const handledResults = await Promise.all(getPreviewIframes().map(async (iframe) => {
                     const paneEditors = getPrototypeEditorApi(iframe);
@@ -2107,10 +2152,23 @@ export function useIndexPagePreviewActions(params: any) {
                     const explicitSelectionState = {
                         ...(resolvedState ?? hostToolbarStateRef.current ?? createDefaultHostToolbarState()),
                         selectionModeActive: nextAction.active,
+                        pickMode: nextAction.active ? 'element' as const : 'off' as const,
                     };
                     resolvedState = resolveHostToolbarStateForDisplay(
                         hostToolbarStateRef.current,
                         explicitSelectionState,
+                        isDarkMode,
+                    );
+                }
+                if (handled && nextAction.type === 'set-pick-mode') {
+                    const explicitPickState = {
+                        ...(resolvedState ?? hostToolbarStateRef.current ?? createDefaultHostToolbarState()),
+                        pickMode: nextAction.mode,
+                        selectionModeActive: nextAction.mode === 'element',
+                    };
+                    resolvedState = resolveHostToolbarStateForDisplay(
+                        hostToolbarStateRef.current,
+                        explicitPickState,
                         isDarkMode,
                     );
                 }
@@ -2156,8 +2214,17 @@ export function useIndexPagePreviewActions(params: any) {
                         const explicitSelectionState = {
                             ...(resolvedState ?? hostToolbarStateRef.current ?? createDefaultHostToolbarState()),
                             selectionModeActive: nextAction.active,
+                            pickMode: nextAction.active ? 'element' as const : 'off' as const,
                         };
                         resolvedState = resolveHostToolbarStateForDisplay(hostToolbarStateRef.current, explicitSelectionState, isDarkMode);
+                    }
+                    if (nextAction.type === 'set-pick-mode') {
+                        const explicitPickState = {
+                            ...(resolvedState ?? hostToolbarStateRef.current ?? createDefaultHostToolbarState()),
+                            pickMode: nextAction.mode,
+                            selectionModeActive: nextAction.mode === 'element',
+                        };
+                        resolvedState = resolveHostToolbarStateForDisplay(hostToolbarStateRef.current, explicitPickState, isDarkMode);
                     }
                     if (nextAction.type === 'toggle-target-screenshot' && typeof nextAction.enabled === 'boolean') {
                         const explicitTargetScreenshotState = {
@@ -2278,8 +2345,17 @@ export function useIndexPagePreviewActions(params: any) {
                         const explicitSelectionState = {
                             ...(resolvedState ?? hostToolbarStateRef.current ?? createDefaultHostToolbarState()),
                             selectionModeActive: nextAction.active,
+                            pickMode: nextAction.active ? 'element' as const : 'off' as const,
                         };
                         resolvedState = resolveHostToolbarStateForDisplay(hostToolbarStateRef.current, explicitSelectionState, isDarkMode);
+                    }
+                    if (nextAction.type === 'set-pick-mode') {
+                        const explicitPickState = {
+                            ...(resolvedState ?? hostToolbarStateRef.current ?? createDefaultHostToolbarState()),
+                            pickMode: nextAction.mode,
+                            selectionModeActive: nextAction.mode === 'element',
+                        };
+                        resolvedState = resolveHostToolbarStateForDisplay(hostToolbarStateRef.current, explicitPickState, isDarkMode);
                     }
                     if (nextAction.type === 'toggle-target-screenshot' && typeof nextAction.enabled === 'boolean') {
                         const explicitTargetScreenshotState = {
@@ -2319,6 +2395,7 @@ export function useIndexPagePreviewActions(params: any) {
          getPreviewIframes,
          getPrimaryPreviewIframe,
         getPrototypeEditorApi,
+        postPrototypePageAnnotationCommand,
         isDarkMode,
         messageApi,
         postPrototypeEditorHostToolbarAction,
@@ -2332,6 +2409,90 @@ export function useIndexPagePreviewActions(params: any) {
         abortAnnotationDirectRun,
         exitQuickEditRuntime,
     ]);
+
+    const pageAnnotationSessionOpen = Boolean(hostToolbarState?.visible || prototypeAnnotationSessionActive);
+    const pageAnnotationPanelOpen = pageAnnotationSessionOpen && !pageAnnotationPanelDismissed;
+
+    const refreshPageAnnotations = useCallback(() => {
+        if (!pageAnnotationSessionOpen) {
+            setPageAnnotations([]);
+            return;
+        }
+        const editors = getPrototypeEditorApi();
+        if (editors?.listPageAnnotations) {
+            setPageAnnotations(editors.listPageAnnotations());
+            return;
+        }
+        const iframe = getPrimaryPreviewIframe();
+        if (!iframe) {
+            setPageAnnotations([]);
+            return;
+        }
+        void postPrototypePageAnnotationCommand(iframe, { operation: 'list' }).then((response) => {
+            setPageAnnotations(Array.isArray(response?.pageAnnotations) ? response.pageAnnotations : []);
+        });
+    }, [getPrimaryPreviewIframe, getPrototypeEditorApi, pageAnnotationSessionOpen, postPrototypePageAnnotationCommand]);
+
+    useEffect(() => {
+        if (!pageAnnotationSessionOpen) {
+            setPageAnnotationPanelDismissed(false);
+            setPageAnnotations([]);
+            return;
+        }
+        refreshPageAnnotations();
+    }, [
+        pageAnnotationSessionOpen,
+        hostToolbarState?.modifiedCount,
+        hostToolbarState?.annotationSaveStatus,
+        refreshPageAnnotations,
+    ]);
+
+    const handleTogglePageAnnotationPanel = useCallback(() => {
+        setPageAnnotationPanelDismissed((dismissed) => !dismissed);
+    }, []);
+
+    const handleFocusPageAnnotation = useCallback((elementKey: string) => {
+        const editors = getPrototypeEditorApi();
+        if (editors?.focusPageAnnotation) {
+            editors.focusPageAnnotation(elementKey);
+            return;
+        }
+        const iframe = getPrimaryPreviewIframe();
+        if (!iframe) return;
+        void postPrototypePageAnnotationCommand(iframe, { operation: 'focus', elementKey });
+    }, [getPrimaryPreviewIframe, getPrototypeEditorApi, postPrototypePageAnnotationCommand]);
+
+    const handleDeletePageAnnotation = useCallback((elementKey: string) => {
+        const editors = getPrototypeEditorApi();
+        if (editors?.deletePageAnnotation) {
+            editors.deletePageAnnotation(elementKey);
+            refreshPageAnnotations();
+            return;
+        }
+        const iframe = getPrimaryPreviewIframe();
+        if (!iframe) return;
+        void postPrototypePageAnnotationCommand(iframe, { operation: 'delete', elementKey }).then((response) => {
+            if (Array.isArray(response?.pageAnnotations)) {
+                setPageAnnotations(response.pageAnnotations);
+                return;
+            }
+            refreshPageAnnotations();
+        });
+    }, [getPrimaryPreviewIframe, getPrototypeEditorApi, postPrototypePageAnnotationCommand, refreshPageAnnotations]);
+
+    const handleExecutePageAnnotations = useCallback(async (elementKeys: string[], overallInstruction: string) => {
+        setPageAnnotationExecuting(true);
+        try {
+            await runHostToolbarAction({
+                type: 'execute-page-annotations',
+                elementKeys,
+                overallInstruction,
+            });
+        } finally {
+            setPageAnnotationExecuting(false);
+            refreshPageAnnotations();
+        }
+    }, [refreshPageAnnotations, runHostToolbarAction]);
 
     useEffect(() => {
         const handleMessage = (event: MessageEvent) => {
@@ -5411,6 +5572,13 @@ export function useIndexPagePreviewActions(params: any) {
         reviewDocumentPaths,
         quickEditRuntimeStatus,
         hostToolbarState,
+        pageAnnotations,
+        pageAnnotationPanelOpen,
+        pageAnnotationExecuting,
+        handleTogglePageAnnotationPanel,
+        handleFocusPageAnnotation,
+        handleDeletePageAnnotation,
+        handleExecutePageAnnotations,
         prototypeDecisionDataAvailable,
         containerRef,
         previewIframeRef,

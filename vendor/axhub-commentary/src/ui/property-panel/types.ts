@@ -70,6 +70,7 @@ export interface PropertyPanelOptions {
    * enabled=false: interaction mode (selection disabled)
    */
   onToggleSelectionMode?: (enabled: boolean, options?: { allowPageInteraction?: boolean }) => void;
+  onPickModeChange?: (mode: import('../../web-editor-types').CommentaryPickMode) => void;
 
   /** Undo action */
   onUndo?: () => void;

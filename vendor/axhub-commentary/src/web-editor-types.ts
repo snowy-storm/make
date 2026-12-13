@@ -528,6 +528,28 @@ export interface PrototypeEditCommentMarkerEntry {
   dirtySince?: number | null;
 }
 
+/** Placement on the page, stored as a fraction of the scrollable document. */
+export interface CommentarySpatialTarget {
+  kind: 'point' | 'rect';
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  documentWidth: number;
+  documentHeight: number;
+}
+
+export type CommentaryPickMode = 'off' | 'element' | 'point' | 'rect';
+
+export interface PageAnnotationSummary {
+  elementKey: string;
+  commentId: string | null;
+  kind: 'element' | 'point' | 'rect';
+  label: string;
+  note: string;
+  taskState: 'idle' | 'editing' | 'completed' | 'error';
+}
+
 export interface PrototypeEditCommentEntry {
   id: string;
   /** Stable node identity used by external review comments and execution context. */
@@ -553,6 +575,8 @@ export interface PrototypeEditCommentEntry {
   externalComments?: PrototypeExternalCommentEntry[];
   skillIds?: string[];
   marker?: PrototypeEditCommentMarkerEntry | null;
+  /** Point or rectangle placement. Prompt text uses this instead of the anchor element. */
+  spatialTarget?: CommentarySpatialTarget | null;
   /** Host-only idempotency key for a voice-created comment. */
   voiceCreateOperationId?: string;
   voiceExecuteOperationId?: string;
@@ -769,6 +793,7 @@ export interface CommentaryHostToolbarState {
   pageZoomEnabled: boolean;
   copySkillInstallPromptDisabled: boolean;
   selectionModeActive: boolean;
+  pickMode: CommentaryPickMode;
   fullExitAvailable: boolean;
   annotationEnabled: boolean;
   annotationEnableAvailable: boolean;
@@ -817,6 +842,8 @@ export type CommentaryHostToolbarAction =
   | { type: 'toggle-target-screenshot'; enabled?: boolean }
   | { type: 'toggle-page-zoom' }
   | { type: 'toggle-selection-mode'; active?: boolean }
+  | { type: 'set-pick-mode'; mode: CommentaryPickMode }
+  | { type: 'execute-page-annotations'; elementKeys: string[]; overallInstruction?: string }
   | { type: 'set-host-surface-visibility'; visible: boolean }
   | { type: 'enable-annotation' }
   | { type: 'open-keyboard-shortcuts' }
@@ -1254,6 +1281,14 @@ export interface CommentaryApi {
   getCopyPromptText?: () => string;
   /** Get the AI prompt for one edited element without including other nodes */
   getElementPromptText?: (elementKey: WebEditorElementKey) => string;
+  /** Current-page annotations for the host list. */
+  listPageAnnotations?: () => PageAnnotationSummary[];
+  /** Scroll a page annotation into view and select it. */
+  focusPageAnnotation?: (elementKey: WebEditorElementKey) => boolean;
+  /** Delete one page annotation. */
+  deletePageAnnotation?: (elementKey: WebEditorElementKey) => boolean;
+  /** One prompt that combines selected annotations with an overall instruction. */
+  buildSelectedAnnotationsPrompt?: (elementKeys: readonly string[], overallInstruction?: string) => string;
 }
 
 export type WebEditorV2Api = CommentaryApi;

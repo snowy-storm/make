@@ -22,6 +22,7 @@ import {
 } from '../index/components/dialogs/AppDialogProvider';
 import type {
   CommentaryModifiedElementSummary,
+  PageAnnotationSummary,
   CommentaryPageElementActivationResult,
   CommentaryPageElementSearchResult,
   CommentaryPageElementStructureResult,
@@ -106,6 +107,7 @@ const PROTOTYPE_EDITOR_TRUSTED_PARENT_MESSAGE_TYPES = new Set([
   'AXHUB_PROTOTYPE_EDITOR_COMMIT_SAVE',
   'AXHUB_PROTOTYPE_EDITOR_NODE_EDITING_STATE',
   'AXHUB_PROTOTYPE_EDITOR_QUERY_STATE',
+  'AXHUB_PROTOTYPE_EDITOR_PAGE_ANNOTATIONS',
 ]);
 
 function isTrustedPrototypeEditorParentEvent(event: MessageEvent): boolean {
@@ -244,6 +246,7 @@ type PrototypeEditorStatePayload = {
   error?: string;
   promptText?: string;
   modifiedElements?: CommentaryModifiedElementSummary[];
+  pageAnnotations?: PageAnnotationSummary[];
   saveDraft?: QuickEditSaveDraft | null;
   savePreflight?: QuickEditSavePreflight;
   saveCommitResult?: QuickEditSaveCommitResult;
@@ -267,6 +270,7 @@ function postPrototypeEditorState(payload: PrototypeEditorStatePayload) {
     ...(payload.error ? { error: payload.error } : {}),
     ...(payload.promptText ? { promptText: payload.promptText } : {}),
     ...(payload.modifiedElements ? { modifiedElements: payload.modifiedElements } : {}),
+    ...(Array.isArray(payload.pageAnnotations) ? { pageAnnotations: payload.pageAnnotations } : {}),
     ...(payload.saveDraft !== undefined ? { saveDraft: payload.saveDraft } : {}),
     ...(payload.savePreflight ? { savePreflight: payload.savePreflight } : {}),
     ...(payload.saveCommitResult ? { saveCommitResult: payload.saveCommitResult } : {}),
@@ -970,6 +974,46 @@ if (typeof window !== 'undefined') {
         requestId: event.data.requestId,
         success: true,
       });
+    }
+
+    if (event.data && event.data.type === 'AXHUB_PROTOTYPE_EDITOR_PAGE_ANNOTATIONS') {
+      const api = editorModeManager?.api;
+      const operation = String(event.data.operation || 'list');
+      const elementKey = String(event.data.elementKey || '');
+      const elementKeys = Array.isArray(event.data.elementKeys)
+        ? event.data.elementKeys.map((key: unknown) => String(key || '').trim()).filter(Boolean)
+        : [];
+      const overallInstruction = String(event.data.overallInstruction || '').trim();
+      if (operation === 'focus') {
+        postPrototypeEditorState({
+          requestId: event.data.requestId,
+          success: true,
+          handled: Boolean(api?.focusPageAnnotation?.(elementKey)),
+        });
+      } else if (operation === 'delete') {
+        postPrototypeEditorState({
+          requestId: event.data.requestId,
+          success: true,
+          handled: Boolean(api?.deletePageAnnotation?.(elementKey)),
+          pageAnnotations: api?.listPageAnnotations?.() ?? [],
+        });
+      } else if (operation === 'prompt') {
+        const promptText = elementKeys.length === 1 && !overallInstruction
+          ? api?.getElementPromptText?.(elementKeys[0]) ?? ''
+          : api?.buildSelectedAnnotationsPrompt?.(elementKeys, overallInstruction) ?? '';
+        postPrototypeEditorState({
+          requestId: event.data.requestId,
+          success: true,
+          handled: Boolean(promptText.trim()),
+          promptText,
+        });
+      } else {
+        postPrototypeEditorState({
+          requestId: event.data.requestId,
+          success: true,
+          pageAnnotations: api?.listPageAnnotations?.() ?? [],
+        });
+      }
     }
 
     if (event.data && event.data.type === 'WEB_EDITOR_SET_ROOT_SIZE') {

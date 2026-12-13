@@ -491,6 +491,20 @@ const SHADOW_HOST_STYLES = /* css */ `
     z-index: 9996;
   }
 
+  .we-spatial-rect {
+    position: fixed;
+    border: 1.5px solid #008F5D;
+    background: rgba(0, 143, 93, 0.16);
+    border-radius: 6px;
+    pointer-events: auto;
+    cursor: pointer;
+  }
+
+  .we-spatial-rect--active,
+  .we-change-marker--active {
+    box-shadow: 0 0 0 3px rgba(0, 143, 93, 0.35);
+  }
+
   @keyframes we-change-marker-task-spin {
     to {
       transform: rotate(360deg);

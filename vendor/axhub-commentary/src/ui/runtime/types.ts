@@ -191,7 +191,7 @@ export interface PropertyPanelViewProps
   onSelectionInteractionLockChange: (locked: boolean) => void;
   onUiModeChange: (mode: CommentEntryMode) => void;
   onToolMinimizedChange: (minimized: boolean) => void;
-  onSelectionModeActiveChange: (active: boolean) => void;
+  onSelectionModeActiveChange: (active: boolean, options?: { keepChangeMarkers?: boolean }) => void;
   onTargetChange: (element: Element | null) => void;
   onRefreshNoteState: () => void;
   onInlineTextEditingChange?: (editing: boolean, element?: HTMLElement | null) => void;
@@ -328,7 +328,7 @@ export interface SelectionModeGuards {
   handlePanelSelectionInteractionLockChange: (locked: boolean) => void;
   handlePromptSelectionInteractionLockChange: (locked: boolean) => void;
   selectionAllowsPageInteraction: () => boolean;
-  handleSelectionModeActiveChange: (active: boolean) => void;
+  handleSelectionModeActiveChange: (active: boolean, options?: { keepChangeMarkers?: boolean }) => void;
   handleToolMinimizedChange: (nextMinimized: boolean) => void;
 }
 

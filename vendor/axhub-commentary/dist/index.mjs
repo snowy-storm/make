@@ -1,19 +1,4 @@
-import {
-  PROMPT_CARD_SKILLS,
-  PROMPT_CARD_SKILL_OPTIONS,
-  addPromptCardSkillSelection,
-  appendImplicitAnnotationSkillToPrompt,
-  buildPromptCardSkillSavePayload,
-  clearPromptCardSkillTrigger,
-  deserializePromptCardSkillSelection,
-  filterPromptCardSkills,
-  findPromptCardSkillTrigger,
-  mergePromptCardSkills,
-  mergePromptCardSkillsIntoPromptNote,
-  normalizePromptCardSkillIds
-} from "./chunk-N56VTJ3G.mjs";
-
-// src/web-editor-types.ts
+// vendor/axhub-commentary/src/web-editor-types.ts
 var WEB_EDITOR_V2_ACTIONS = {
   /** Check if V2 editor is injected and get status */
   PING: "web_editor_ping_v2",
@@ -38,7 +23,7 @@ var WEB_EDITOR_V1_ACTIONS = {
   APPLY: "web_editor_apply"
 };
 
-// src/acp-runtime-events.ts
+// vendor/axhub-commentary/src/acp-runtime-events.ts
 var DEFAULT_TERMINAL_STATUS_TIMEOUT_MS = 31e4;
 function normalizeText(value) {
   return typeof value === "string" ? value.trim() : "";
@@ -275,7 +260,7 @@ function waitForAcpRuntimeTerminalStatus(params) {
   return subscribeAcpRuntimeStatuses(params).done;
 }
 
-// src/agent-bridge.ts
+// vendor/axhub-commentary/src/agent-bridge.ts
 var AXHUB_WEB_EDITOR_AGENT_REQUEST = "AXHUB_WEB_EDITOR_AGENT_REQUEST";
 function createWebEditorAgentRequestMessage(payload) {
   return {
@@ -301,7 +286,7 @@ function postWebEditorAgentRequest(payload, options = {}) {
   return true;
 }
 
-// src/core/element-key.ts
+// vendor/axhub-commentary/src/core/element-key.ts
 var elementKeyCache = /* @__PURE__ */ new WeakMap();
 var shadowHostKeyCache = /* @__PURE__ */ new WeakMap();
 var autoKeyCounter = 0;
@@ -459,7 +444,7 @@ function generateFullElementLabel(element, shadowHostChain) {
   return baseLabel;
 }
 
-// src/core/debug-source.ts
+// vendor/axhub-commentary/src/core/debug-source.ts
 var MAX_DOM_DEPTH = 15;
 var MAX_FIBER_DEPTH = 40;
 function asRecord(value) {
@@ -623,7 +608,7 @@ function findDebugSource(element) {
   return null;
 }
 
-// src/core/text-fragment.ts
+// vendor/axhub-commentary/src/core/text-fragment.ts
 var EDITABLE_TEXT_FRAGMENT_ATTRIBUTE = "data-axhub-commentary-text-fragment";
 function isNonEmptyTextNode(node) {
   return node?.nodeType === 3 && Boolean(node.textContent?.trim());
@@ -691,7 +676,7 @@ function resolveEditableTextFragmentAtPoint(container, clientX, clientY) {
   return null;
 }
 
-// src/core/locator.ts
+// vendor/axhub-commentary/src/core/locator.ts
 var DEFAULT_MAX_CANDIDATES = 5;
 var FINGERPRINT_TEXT_MAX_LENGTH = 32;
 var FINGERPRINT_MAX_CLASSES = 8;
@@ -1108,7 +1093,7 @@ function locatorKey(locator) {
   return `frame:${frame}|shadow:${shadow}|sel:${selectors}${textFragment}`;
 }
 
-// src/voice/target.ts
+// vendor/axhub-commentary/src/voice/target.ts
 var MAX_ATTRIBUTES = 20;
 var MAX_LABEL_LENGTH = 256;
 var MAX_LOCATOR_PATH = 32;
@@ -1200,7 +1185,7 @@ function createCommentaryVoiceTarget(element, source) {
   });
 }
 
-// src/tweak/protocol.ts
+// vendor/axhub-commentary/src/tweak/protocol.ts
 var GLOBAL_COMMENTARY_TWEAK_PROTOCOL_KEY = "__AXHUB_COMMENTARY_TWEAK_PROTOCOL__";
 function isWindowLike(candidate) {
   return Boolean(candidate) && typeof candidate === "object";
@@ -1330,7 +1315,7 @@ function notifyGlobalCommentaryTweakProtocol(target = typeof window !== "undefin
   return true;
 }
 
-// src/review/comment-protocol.ts
+// vendor/axhub-commentary/src/review/comment-protocol.ts
 var REVIEW_COMMENT_MAX = 4e3;
 function resolveConnectedElement(value) {
   return value?.isConnected ? value : null;
@@ -1389,7 +1374,7 @@ function installGlobalCommentaryReviewCommentProtocol(options) {
   };
 }
 
-// src/review/diagram-target.ts
+// vendor/axhub-commentary/src/review/diagram-target.ts
 function safeClosest(element, selector) {
   try {
     return element.closest(selector);
@@ -1542,7 +1527,7 @@ function resolveCommentaryDiagramTarget(element) {
   return targets[0] ?? null;
 }
 
-// src/external-comments.ts
+// vendor/axhub-commentary/src/external-comments.ts
 var MAX_EXTERNAL_COMMENT_LENGTH = 2e3;
 var MAX_EXTERNAL_PROMPT_COMMENTS = 40;
 function normalizeText4(value) {
@@ -1582,7 +1567,7 @@ function buildExternalCommentsPromptSection(comments) {
   ].join("\n");
 }
 
-// src/core/element-identity.ts
+// vendor/axhub-commentary/src/core/element-identity.ts
 function resolveCommentaryElementIdentity(locator, rootDocument) {
   try {
     const element = rootDocument ? locateElement(locator, rootDocument) : locateElement(locator);
@@ -1596,7 +1581,299 @@ function resolveCommentaryElementIdentity(locator, rootDocument) {
   }
 }
 
-// src/constants.ts
+// vendor/axhub-commentary/src/ui/runtime/prompt-card-skills.ts
+var IMPECCABLE_README_URL = "https://github.com/pbakaus/impeccable#readme";
+function buildImpeccablePrompt(command, instruction) {
+  return [
+    `\u8BF7\u7528 Impeccable \u7684\u300C${command}\u300D\u80FD\u529B\u6765\u5904\u7406\u5F53\u524D\u6279\u6CE8\u3002`,
+    `\u5B98\u65B9\u6280\u80FD\u8BF4\u660E\uFF1A${IMPECCABLE_README_URL}`,
+    "\u5982\u679C\u5F53\u524D\u73AF\u5883\u8FD8\u6CA1\u6709\u5B89\u88C5 Impeccable\uFF0C\u8BF7\u5148\u8FD0\u884C\uFF1A",
+    "npx impeccable install",
+    "\u5982\u679C\u5DF2\u7ECF\u5B89\u88C5\uFF0C\u76F4\u63A5\u7EE7\u7EED\u5373\u53EF\u3002",
+    `\u6267\u884C\u65F6\u4F7F\u7528\u5B98\u65B9\u547D\u4EE4\uFF1A/impeccable ${command}`,
+    "\u5F00\u59CB\u524D\u8BF7\u5148\u9605\u8BFB\u5F53\u524D\u9879\u76EE\u7684 DESIGN.md\uFF0C\u6240\u6709\u89C6\u89C9\u51B3\u7B56\u90FD\u4EE5\u5B83\u4E3A\u51C6\u3002",
+    instruction
+  ].join("\n");
+}
+var PROMPT_CARD_SKILLS = [
+  {
+    id: "explore-options",
+    label: "\u591A\u65B9\u6848\u63A2\u7D22",
+    description: "\u540C\u65F6\u751F\u6210\u51E0\u79CD\u4E0D\u540C\u65B9\u6848\uFF0C\u6BD4\u8F83\u540E\u518D\u9009\u4E00\u5957",
+    keywords: "\u591A\u65B9\u6848\u751F\u6210 \u65B9\u6848\u5BF9\u6BD4 \u8BBE\u8BA1\u51B3\u7B56 \u591A\u65B9\u6848\u5BF9\u6BD4",
+    prompt: "\u8BF7\u5148\u56F4\u7ED5\u5F53\u524D\u6279\u6CE8\u548C\u9875\u9762\u76EE\u6807\uFF0C\u63D0\u51FA 2-3 \u4E2A\u65B9\u5411\u660E\u663E\u4E0D\u540C\u7684\u65B9\u6848\uFF0C\u7B80\u8981\u8BF4\u660E\u5404\u81EA\u53D6\u820D\uFF0C\u9009\u51FA\u6700\u9002\u5408\u7684\u4E00\u5957\u540E\u518D\u5F00\u59CB\u4FEE\u6539\u3002"
+  },
+  {
+    id: "prototype-annotation",
+    label: "\u539F\u578B\u6807\u6CE8",
+    description: "\u7ED3\u5408\u5F53\u524D\u539F\u578B\u6279\u6CE8\uFF0C\u51C6\u786E\u7406\u89E3\u8981\u6539\u54EA\u91CC\u3001\u4E3A\u4EC0\u4E48\u6539",
+    prompt: "\u8BF7\u5148\u7ED3\u5408\u5F53\u524D\u539F\u578B\u548C\u6279\u6CE8\uFF0C\u786E\u8BA4\u8981\u6539\u7684\u533A\u57DF\u3001\u5B58\u5728\u7684\u95EE\u9898\u548C\u60F3\u8FBE\u5230\u7684\u6548\u679C\uFF0C\u518D\u5904\u7406\u6279\u6CE8\u5BF9\u5E94\u7684\u5185\u5BB9\u3002"
+  },
+  {
+    id: "impeccable-polish",
+    label: "\u4F18\u5316",
+    description: "\u6574\u4F53\u6253\u78E8\u89C6\u89C9\u7EC6\u8282\uFF0C\u8BA9\u754C\u9762\u66F4\u7CBE\u81F4\uFF0C\u4F46\u4E0D\u6539\u53D8\u9875\u9762\u7ED3\u6784\u548C\u4E1A\u52A1\u542B\u4E49",
+    prompt: buildImpeccablePrompt(
+      "polish",
+      "\u8BF7\u628A\u5F53\u524D\u6279\u6CE8\u6307\u5411\u7684\u533A\u57DF\u6253\u78E8\u5F97\u66F4\u7CBE\u81F4\u3001\u7EDF\u4E00\u3001\u597D\u7528\uFF0C\u4E5F\u53EF\u4EE5\u987A\u624B\u5904\u7406\u7D27\u90BB\u7684\u5FC5\u8981\u7EC6\u8282\uFF1B\u4E0D\u8981\u6539\u53D8\u9875\u9762\u7ED3\u6784\u6216\u4E1A\u52A1\u542B\u4E49\uFF0C\u4E5F\u4E0D\u8981\u91CD\u505A\u6574\u9875\u3002"
+    )
+  },
+  {
+    id: "impeccable-layout",
+    label: "\u5E03\u5C40",
+    description: "\u8C03\u6574\u7A7A\u95F4\u3001\u5BF9\u9F50\u3001\u5C3A\u5BF8\u548C\u54CD\u5E94\u5F0F\u7ED3\u6784\uFF0C\u89E3\u51B3\u62E5\u6324\u3001\u9519\u4F4D\u6216\u6BD4\u4F8B\u5931\u8861",
+    prompt: buildImpeccablePrompt(
+      "layout",
+      "\u8BF7\u91CD\u70B9\u8C03\u6574\u5F53\u524D\u533A\u57DF\u7684\u7A7A\u95F4\u5173\u7CFB\uFF1A\u4F4D\u7F6E\u3001\u95F4\u8DDD\u3001\u5BF9\u9F50\u3001\u5C3A\u5BF8\u548C\u54CD\u5E94\u5F0F\u8868\u73B0\uFF1B\u53EA\u6539\u4E0E\u6279\u6CE8\u76F8\u5173\u7684\u8303\u56F4\uFF0C\u4E0D\u6539\u53D8\u4E1A\u52A1\u542B\u4E49\u3002"
+    )
+  },
+  {
+    id: "impeccable-typeset",
+    label: "\u6392\u7248",
+    description: "\u8C03\u6574\u5B57\u4F53\u3001\u5B57\u53F7\u3001\u884C\u9AD8\u3001\u5B57\u91CD\u548C\u6587\u5B57\u5C42\u7EA7\uFF0C\u8BA9\u5185\u5BB9\u66F4\u6613\u8BFB",
+    prompt: buildImpeccablePrompt(
+      "typeset",
+      "\u8BF7\u8BA9\u5F53\u524D\u533A\u57DF\u7684\u6587\u5B57\u66F4\u597D\u8BFB\uFF1A\u8C03\u6574\u5B57\u4F53\u3001\u5B57\u53F7\u3001\u884C\u9AD8\u3001\u5B57\u91CD\u548C\u4FE1\u606F\u5C42\u7EA7\uFF1B\u4E0D\u8981\u6539\u53D8\u6587\u6848\u542B\u4E49\u3002"
+    )
+  },
+  {
+    id: "impeccable-distill",
+    label: "\u7CBE\u7B80",
+    description: "\u53BB\u6389\u591A\u4F59\u88C5\u9970\u3001\u91CD\u590D\u4FE1\u606F\u548C\u89C6\u89C9\u566A\u97F3\uFF0C\u8BA9\u754C\u9762\u66F4\u6E05\u723D",
+    prompt: buildImpeccablePrompt(
+      "distill",
+      "\u8BF7\u5220\u6389\u5F53\u524D\u533A\u57DF\u91CC\u591A\u4F59\u7684\u88C5\u9970\u3001\u91CD\u590D\u4FE1\u606F\u548C\u89C6\u89C9\u566A\u97F3\uFF0C\u8BA9\u91CD\u70B9\u66F4\u7A81\u51FA\uFF1B\u4FDD\u7559\u4E1A\u52A1\u4FE1\u606F\u548C\u5FC5\u8981\u72B6\u6001\u3002"
+    )
+  },
+  {
+    id: "impeccable-clarify",
+    label: "\u6587\u6848",
+    description: "\u6539\u5199\u6309\u94AE\u3001\u63D0\u793A\u548C\u8BF4\u660E\uFF0C\u8BA9\u7528\u6237\u66F4\u5FEB\u7406\u89E3\u5E76\u77E5\u9053\u4E0B\u4E00\u6B65",
+    prompt: buildImpeccablePrompt(
+      "clarify",
+      "\u8BF7\u628A\u5F53\u524D\u533A\u57DF\u7684\u6309\u94AE\u3001\u63D0\u793A\u548C\u8BF4\u660E\u5199\u5F97\u66F4\u6E05\u695A\u3001\u66F4\u5177\u4F53\uFF0C\u8BA9\u7528\u6237\u77E5\u9053\u4E0B\u4E00\u6B65\u600E\u4E48\u505A\uFF1B\u4E0D\u8981\u6539\u53D8\u4E1A\u52A1\u542B\u4E49\u3002"
+    )
+  },
+  {
+    id: "impeccable-animate",
+    label: "\u52A8\u6548",
+    description: "\u8865\u5145\u52A0\u8F7D\u3001\u60AC\u505C\u3001\u5207\u6362\u548C\u53CD\u9988\u52A8\u753B\uFF0C\u8BA9\u4EA4\u4E92\u66F4\u6709\u56DE\u5E94",
+    prompt: buildImpeccablePrompt(
+      "animate",
+      "\u8BF7\u4E3A\u5F53\u524D\u533A\u57DF\u8865\u4E0A\u5FC5\u8981\u7684\u52A0\u8F7D\u3001\u5207\u6362\u548C\u64CD\u4F5C\u53CD\u9988\uFF0C\u8BA9\u4EA4\u4E92\u66F4\u81EA\u7136\uFF1B\u52A8\u6548\u8981\u514B\u5236\uFF0C\u5E76\u5C0A\u91CD\u7528\u6237\u7684\u51CF\u5C11\u52A8\u6548\u8BBE\u7F6E\u3002"
+    )
+  },
+  {
+    id: "impeccable-adapt",
+    label: "\u9002\u914D",
+    description: "\u68C0\u67E5\u684C\u9762\u3001\u5E73\u677F\u3001\u624B\u673A\u548C\u4E0D\u540C\u8F93\u5165\u65B9\u5F0F\u4E0B\u7684\u663E\u793A\u4E0E\u64CD\u4F5C",
+    prompt: buildImpeccablePrompt(
+      "adapt",
+      "\u8BF7\u68C0\u67E5\u5F53\u524D\u533A\u57DF\u5728\u684C\u9762\u3001\u5E73\u677F\u3001\u624B\u673A\u3001\u6A2A\u7AD6\u5C4F\u4EE5\u53CA\u4E0D\u540C\u8F93\u5165\u65B9\u5F0F\u4E0B\u662F\u5426\u597D\u7528\uFF0C\u5E76\u4FEE\u6B63\u660E\u663E\u95EE\u9898\u3002"
+    )
+  },
+  {
+    id: "impeccable-harden",
+    label: "\u5065\u58EE",
+    description: "\u8865\u9F50\u52A0\u8F7D\u3001\u7A7A\u6570\u636E\u3001\u9519\u8BEF\u3001\u7126\u70B9\u3001\u952E\u76D8\u548C\u65E0\u969C\u788D\u72B6\u6001\uFF0C\u907F\u514D\u8FB9\u754C\u60C5\u51B5\u5931\u63A7",
+    prompt: buildImpeccablePrompt(
+      "harden",
+      "\u8BF7\u8865\u9F50\u5F53\u524D\u533A\u57DF\u5728\u52A0\u8F7D\u3001\u7A7A\u6570\u636E\u3001\u9519\u8BEF\u3001\u7126\u70B9\u3001\u952E\u76D8\u64CD\u4F5C\u548C\u65E0\u969C\u788D\u4F7F\u7528\u65F6\u7684\u72B6\u6001\uFF0C\u907F\u514D\u7528\u6237\u9047\u5230\u6CA1\u6709\u53CD\u9988\u6216\u65E0\u6CD5\u7EE7\u7EED\u7684\u60C5\u51B5\u3002"
+    )
+  },
+  {
+    id: "impeccable-onboard",
+    label: "\u5F15\u5BFC",
+    description: "\u4F18\u5316\u9996\u6B21\u4F7F\u7528\u3001\u7A7A\u72B6\u6001\u548C\u5173\u952E\u6B65\u9AA4\uFF0C\u544A\u8BC9\u7528\u6237\u63A5\u4E0B\u6765\u8BE5\u505A\u4EC0\u4E48",
+    prompt: buildImpeccablePrompt(
+      "onboard",
+      "\u8BF7\u8BA9\u7B2C\u4E00\u6B21\u4F7F\u7528\u548C\u5173\u952E\u64CD\u4F5C\u66F4\u5BB9\u6613\u7406\u89E3\uFF0C\u5C24\u5176\u662F\u7A7A\u72B6\u6001\u548C\u4E0B\u4E00\u6B65\u63D0\u793A\uFF1B\u7528\u6237\u5E94\u8BE5\u80FD\u660E\u786E\u77E5\u9053\u63A5\u4E0B\u6765\u8BE5\u505A\u4EC0\u4E48\u3002"
+    )
+  },
+  {
+    id: "impeccable-colorize",
+    label: "\u8272\u5F69",
+    description: "\u8C03\u6574\u8272\u5F69\u5C42\u7EA7\u3001\u5BF9\u6BD4\u5EA6\u548C\u72B6\u6001\u8272\uFF0C\u540C\u65F6\u4FDD\u6301\u54C1\u724C\u4E00\u81F4",
+    prompt: buildImpeccablePrompt(
+      "colorize",
+      "\u8BF7\u8C03\u6574\u5F53\u524D\u533A\u57DF\u7684\u989C\u8272\u5C42\u7EA7\u3001\u5BF9\u6BD4\u5EA6\u548C\u72B6\u6001\u989C\u8272\uFF0C\u8BA9\u4FE1\u606F\u66F4\u5BB9\u6613\u5206\u8FA8\uFF0C\u540C\u65F6\u4FDD\u6301\u73B0\u6709\u54C1\u724C\u98CE\u683C\u3002"
+    )
+  },
+  {
+    id: "impeccable",
+    label: "UI \u8BC4\u5BA1",
+    description: "\u53EA\u627E\u95EE\u9898\u5E76\u7ED9\u51FA\u4F18\u5148\u7EA7\u548C\u5EFA\u8BAE\uFF0C\u4E0D\u76F4\u63A5\u8FDB\u884C\u5927\u8303\u56F4\u4FEE\u6539",
+    prompt: buildImpeccablePrompt(
+      "critique",
+      "\u8BF7\u53EA\u505A\u8BC4\u5BA1\uFF0C\u4E0D\u8981\u76F4\u63A5\u5927\u8303\u56F4\u4FEE\u6539\u3002\u8BF7\u5217\u51FA\u95EE\u9898\u3001\u4F18\u5148\u7EA7\u3001\u5F71\u54CD\u548C\u5177\u4F53\u4FEE\u590D\u5EFA\u8BAE\u3002"
+    )
+  },
+  {
+    id: "ui-design-image",
+    label: "UI \u8BBE\u8BA1\u56FE\u7247",
+    description: "\u751F\u6210\u754C\u9762\u56FE\u7247\u3001\u56FE\u6807\u3001\u5360\u4F4D\u56FE\u6216\u89C6\u89C9\u53C2\u8003\u7D20\u6750",
+    keywords: "\u751F\u56FE \u751F\u6210\u56FE\u7247 \u56FE\u7247\u751F\u6210 \u8BBE\u8BA1\u56FE UI\u56FE\u7247 UI\u7D20\u6750 \u56FE\u6807 \u5360\u4F4D\u56FE \u89C6\u89C9\u53C2\u8003\u56FE imagegen image generation",
+    prompt: "\u8BF7\u6839\u636E\u5F53\u524D\u6279\u6CE8\u3001\u9875\u9762\u4E0A\u4E0B\u6587\u548C\u53C2\u8003\u56FE\u7247\uFF0C\u751F\u6210\u5408\u9002\u7684\u754C\u9762\u56FE\u7247\u3001\u7D20\u6750\u3001\u56FE\u6807\u3001\u5360\u4F4D\u56FE\u6216\u89C6\u89C9\u53C2\u8003\u56FE\uFF1B\u5982\u679C\u7ED3\u679C\u9700\u8981\u653E\u56DE\u5F53\u524D\u753B\u5E03\u6216\u9879\u76EE\u7D20\u6750\uFF0C\u8BF7\u6309\u9879\u76EE\u89C4\u5219\u4FDD\u5B58\u5E76\u56DE\u5199\u3002"
+  },
+  {
+    id: "requirements-review",
+    label: "\u9700\u6C42\u8BC4\u5BA1",
+    description: "\u68C0\u67E5 PRD\u3001\u76EE\u5F55\u3001\u539F\u578B\u548C\u6279\u6CE8\u662F\u5426\u4E00\u81F4",
+    keywords: "\u9700\u6C42\u8BC4\u5BA1 PRD \u539F\u578B\u8BC4\u5BA1 axhub-prototype-context",
+    prompt: [
+      "\u8BF7\u4F7F\u7528 axhub-prototype-context \u6280\u80FD\u6765\u8BC4\u5BA1\u8FD9\u6761\u6279\u6CE8\u3002",
+      "\u6280\u80FD\u6587\u6863\uFF1Ahttps://github.com/lintendo/Axhub-Skills/blob/main/skills/axhub-prototype-context/SKILL.md",
+      "\u6253\u5F00\u5F53\u524D\u539F\u578B URL\uFF0C\u7B49\u9875\u9762\u52A0\u8F7D\u5B8C\u6210\u540E\u8BFB\u53D6 window.__AXHUB_ANNOTATION_SOURCE__\uFF0C\u53EA\u628A\u9875\u9762\u5F53\u4F5C\u8BC4\u5BA1\u4E0A\u4E0B\u6587\uFF0C\u4E0D\u8981\u76F4\u63A5\u4FEE\u6539\u5B83\u3002",
+      "\u91CD\u70B9\u68C0\u67E5\u76EE\u5F55\u548C PRD\u3001Markdown \u8282\u70B9\u3001\u6279\u6CE8\u8282\u70B9\u662F\u5426\u4E00\u81F4\uFF0C\u540C\u65F6\u53C2\u8003\u6E90\u7801\u4EA4\u63A5\u7EBF\u7D22\uFF0C\u6307\u51FA\u9700\u6C42\u4E0E\u539F\u578B\u4E4B\u95F4\u7684\u7F3A\u53E3\u3002"
+    ].join("\n"),
+    chromeOnly: true
+  }
+];
+var SKILL_TRIGGER_QUERY_PATTERN = /^[\p{Script=Han}\p{Letter}\p{Number}_-]*$/u;
+var CUSTOM_SKILL_ID_PATTERN = /^custom-[a-z0-9-]+$/u;
+var PROMPT_CARD_SKILL_OPTIONS = PROMPT_CARD_SKILLS.map(
+  ({ id, label, description, prompt }) => ({ id, label, description, prompt })
+);
+function mergePromptCardSkills(skillOptions = []) {
+  const merged = new Map(
+    PROMPT_CARD_SKILLS.map((skill) => [skill.id, { ...skill }])
+  );
+  for (const option of skillOptions) {
+    const id = String(option.id ?? "").trim();
+    const label = String(option.label ?? "").trim();
+    if (!id || !label) continue;
+    const existing = merged.get(id);
+    const prompt = String(option.prompt ?? existing?.prompt ?? "").trim();
+    if (!prompt) continue;
+    const description = String(option.description ?? "").trim() || existing?.description || prompt.replace(/\s+/gu, " ").slice(0, 80);
+    merged.set(id, {
+      ...existing ?? {},
+      id,
+      label,
+      description,
+      prompt,
+      ...option.keywords ? { keywords: String(option.keywords).trim() } : {},
+      ...option.chromeOnly === true ? { chromeOnly: true } : {},
+      ...option.custom === true ? { custom: true } : {}
+    });
+  }
+  return [...merged.values()];
+}
+function normalizeSkillQuery(value) {
+  return value.trim().toLocaleLowerCase().replace(/\s+/gu, "");
+}
+function findPromptCardSkillTrigger(text) {
+  const value = String(text ?? "");
+  const start = value.lastIndexOf("/");
+  if (start < 0) return null;
+  const query = value.slice(start + 1);
+  if (!SKILL_TRIGGER_QUERY_PATTERN.test(query)) return null;
+  const previousChar = start > 0 ? value[start - 1] : "";
+  const previousWhitespaceIndex = Math.max(
+    value.lastIndexOf(" ", start - 1),
+    value.lastIndexOf("\n", start - 1),
+    value.lastIndexOf("	", start - 1)
+  );
+  const currentTokenPrefix = value.slice(previousWhitespaceIndex + 1, start);
+  if (previousChar === "/") {
+    return null;
+  }
+  if (currentTokenPrefix.includes("/")) return null;
+  return {
+    query,
+    start,
+    end: value.length
+  };
+}
+function clearPromptCardSkillTrigger(text) {
+  const value = String(text ?? "");
+  const trigger = findPromptCardSkillTrigger(value);
+  if (!trigger) return value;
+  return value.slice(0, trigger.start).trimEnd();
+}
+function filterPromptCardSkills(query, enabledSkillIds, skills = PROMPT_CARD_SKILLS) {
+  const normalizedQuery = normalizeSkillQuery(query);
+  const enabledIds = Array.isArray(enabledSkillIds) ? new Set(enabledSkillIds.map((item) => String(item ?? "").trim()).filter(Boolean)) : null;
+  const availableSkills = skills.filter(
+    (skill) => enabledIds ? enabledIds.has(skill.id) : !skill.chromeOnly
+  );
+  if (!normalizedQuery) return [...availableSkills];
+  const exactMatches = availableSkills.filter(
+    (skill) => normalizeSkillQuery(skill.id) === normalizedQuery || normalizeSkillQuery(skill.label) === normalizedQuery
+  );
+  if (exactMatches.length > 0) return exactMatches;
+  return availableSkills.filter((skill) => {
+    const searchableText = normalizeSkillQuery(
+      `${skill.id} ${skill.label} ${skill.description} ${skill.keywords ?? ""}`
+    );
+    return searchableText.includes(normalizedQuery);
+  });
+}
+function addPromptCardSkillSelection(selectedSkills, skill) {
+  if (selectedSkills.some((selected) => selected.id === skill.id)) {
+    return [...selectedSkills];
+  }
+  return [...selectedSkills, skill];
+}
+function buildPromptCardSkillPrefix(selectedSkills) {
+  if (selectedSkills.length === 0) return "";
+  return [
+    "\u4F7F\u7528\u4EE5\u4E0B\u6280\u80FD\u6307\u4EE4\u5904\u7406\u8FD9\u6761\u6279\u6CE8\uFF1A",
+    ...selectedSkills.flatMap((skill, index) => ["", `${index + 1}. ${skill.label}`, skill.prompt])
+  ].join("\n");
+}
+function normalizePromptCardSkillIds(skillIds, skills = PROMPT_CARD_SKILLS) {
+  const result = [];
+  const seen = /* @__PURE__ */ new Set();
+  const knownSkillIds = new Set(skills.map((skill) => skill.id));
+  for (const skillId of skillIds) {
+    const normalizedId = String(skillId ?? "").trim();
+    if (!normalizedId || seen.has(normalizedId) || !knownSkillIds.has(normalizedId) && !CUSTOM_SKILL_ID_PATTERN.test(normalizedId)) {
+      continue;
+    }
+    seen.add(normalizedId);
+    result.push(normalizedId);
+  }
+  return result;
+}
+function buildPromptCardSkillSavePayload(note, selectedSkills) {
+  const normalizedNote = String(note ?? "").replace(/\r\n/g, "\n").trim();
+  return {
+    note: normalizedNote,
+    skillIds: normalizedNote ? selectedSkills.map((skill) => skill.id) : []
+  };
+}
+function deserializePromptCardSkillSelection(payload, enabledSkillIds, skillOptions = []) {
+  const skills = mergePromptCardSkills(skillOptions);
+  const skillById = new Map(skills.map((skill) => [skill.id, skill]));
+  const enabledIds = Array.isArray(enabledSkillIds) ? new Set(enabledSkillIds.map((item) => String(item ?? "").trim()).filter(Boolean)) : null;
+  return normalizePromptCardSkillIds(payload?.skillIds ?? [], skills).map((skillId) => skillById.get(skillId)).filter((skill) => Boolean(skill)).filter((skill) => enabledIds ? enabledIds.has(skill.id) : true);
+}
+function appendImplicitAnnotationSkillToPrompt(prompt, annotationSession, enabledSkillIds, skillOptions = []) {
+  const normalizedPrompt = String(prompt ?? "").trim();
+  if (!normalizedPrompt || !annotationSession) return normalizedPrompt;
+  const defaultSkill = mergePromptCardSkills(skillOptions).find(
+    (skill) => skill.id === "prototype-annotation"
+  );
+  if (!defaultSkill) return normalizedPrompt;
+  if (Array.isArray(enabledSkillIds) && !enabledSkillIds.some((skillId) => String(skillId ?? "").trim() === defaultSkill.id)) {
+    return normalizedPrompt;
+  }
+  if (normalizedPrompt.includes(defaultSkill.prompt)) return normalizedPrompt;
+  return `${normalizedPrompt}
+
+${buildPromptCardSkillPrefix([defaultSkill])}`;
+}
+function mergePromptCardSkillsIntoPromptNote(note, selectedSkills) {
+  const prefix = buildPromptCardSkillPrefix(selectedSkills);
+  const normalizedNote = String(note ?? "").replace(/\r\n/g, "\n").trim();
+  if (!prefix) return normalizedNote;
+  if (!normalizedNote) return prefix;
+  return `${normalizedNote}
+${prefix}`;
+}
+
+// vendor/axhub-commentary/src/constants.ts
 var WEB_EDITOR_V2_VERSION = 2;
 var WEB_EDITOR_V2_LOG_PREFIX = "[WebEditorV2]";
 var WEB_EDITOR_V2_HOST_ID = "__mcp_web_editor_v2_host__";
@@ -1640,7 +1917,217 @@ var WEB_EDITOR_V2_DISTANCE_LABEL_PADDING_Y = 3;
 var WEB_EDITOR_V2_DISTANCE_LABEL_RADIUS = 4;
 var WEB_EDITOR_V2_DISTANCE_LABEL_OFFSET = 8;
 
-// src/core/transaction-aggregator.ts
+// vendor/axhub-commentary/src/core/editor/spatial-target.ts
+var SPATIAL_ANCHOR_ATTR = "data-axhub-spatial-anchor";
+var SPATIAL_KIND_ATTR = "data-axhub-spatial-kind";
+var SPATIAL_HOST_ID = "axhub-spatial-anchor-host";
+var SPATIAL_ELEMENT_KEY_PREFIX = "spatial:";
+var POINT_ANCHOR_SIZE = 12;
+var MIN_RECT_DRAG_PX = 8;
+function clamp01(value) {
+  if (!Number.isFinite(value)) return 0;
+  return Math.min(1, Math.max(0, value));
+}
+function documentSize() {
+  const root = document.documentElement;
+  return {
+    width: Math.max(root?.scrollWidth || 0, window.innerWidth || 0, 1),
+    height: Math.max(root?.scrollHeight || 0, window.innerHeight || 0, 1)
+  };
+}
+function isSpatialElementKey(elementKey) {
+  return String(elementKey ?? "").startsWith(SPATIAL_ELEMENT_KEY_PREFIX);
+}
+function spatialElementKey(anchorId) {
+  return `${SPATIAL_ELEMENT_KEY_PREFIX}${anchorId}`;
+}
+function spatialAnchorIdFromElementKey(elementKey) {
+  const key = String(elementKey ?? "");
+  if (!key.startsWith(SPATIAL_ELEMENT_KEY_PREFIX)) return "";
+  return key.slice(SPATIAL_ELEMENT_KEY_PREFIX.length);
+}
+function isSpatialAnchorElement(element) {
+  return element instanceof HTMLElement && Boolean(element.getAttribute(SPATIAL_ANCHOR_ATTR));
+}
+function readSpatialAnchorId(element) {
+  if (!(element instanceof HTMLElement)) return "";
+  return String(element.getAttribute(SPATIAL_ANCHOR_ATTR) ?? "").trim();
+}
+function readSpatialAnchorKind(element) {
+  if (!(element instanceof HTMLElement)) return "point";
+  return element.getAttribute(SPATIAL_KIND_ATTR) === "rect" ? "rect" : "point";
+}
+function createSpatialLocator(anchorId) {
+  const id = String(anchorId ?? "").trim();
+  return {
+    selectors: id ? [`[${SPATIAL_ANCHOR_ATTR}="${id}"]`] : ["html"],
+    fingerprint: `spatial:${id || "page"}`,
+    path: []
+  };
+}
+function isSpatialTarget(value) {
+  if (!value || typeof value !== "object") return false;
+  const record = value;
+  return (record.kind === "point" || record.kind === "rect") && Number.isFinite(Number(record.x)) && Number.isFinite(Number(record.y));
+}
+function normalizeSpatialTarget(value) {
+  if (!isSpatialTarget(value)) return null;
+  const kind = value.kind;
+  const size = documentSize();
+  return {
+    kind,
+    x: clamp01(Number(value.x)),
+    y: clamp01(Number(value.y)),
+    width: kind === "rect" ? clamp01(Number(value.width) || 0) : 0,
+    height: kind === "rect" ? clamp01(Number(value.height) || 0) : 0,
+    documentWidth: Number.isFinite(Number(value.documentWidth)) && Number(value.documentWidth) > 0 ? Number(value.documentWidth) : size.width,
+    documentHeight: Number.isFinite(Number(value.documentHeight)) && Number(value.documentHeight) > 0 ? Number(value.documentHeight) : size.height
+  };
+}
+function readSpatialTargetFromAnchor(element) {
+  if (!isSpatialAnchorElement(element)) return null;
+  const rect = element.getBoundingClientRect();
+  return measureSpatialTarget(readSpatialAnchorKind(element), {
+    left: rect.left,
+    top: rect.top,
+    width: rect.width,
+    height: rect.height
+  });
+}
+function hydrateSpatialTarget(meta) {
+  if (meta.spatialTarget) return;
+  const anchorId = spatialAnchorIdFromElementKey(meta.elementKey);
+  if (!anchorId || typeof document === "undefined") return;
+  const escapedId = typeof CSS !== "undefined" && typeof CSS.escape === "function" ? CSS.escape(anchorId) : anchorId.replace(/["\\]/g, "\\$&");
+  const anchor = document.querySelector(`[${SPATIAL_ANCHOR_ATTR}="${escapedId}"]`);
+  const target = readSpatialTargetFromAnchor(anchor);
+  if (target) meta.spatialTarget = target;
+}
+function measureSpatialTarget(kind, clientRect) {
+  const size = documentSize();
+  const scrollX = window.scrollX || 0;
+  const scrollY = window.scrollY || 0;
+  if (kind === "point") {
+    const centerX = clientRect.left + clientRect.width / 2;
+    const centerY = clientRect.top + clientRect.height / 2;
+    return {
+      kind,
+      x: clamp01((centerX + scrollX) / size.width),
+      y: clamp01((centerY + scrollY) / size.height),
+      width: 0,
+      height: 0,
+      documentWidth: size.width,
+      documentHeight: size.height
+    };
+  }
+  const left = clientRect.left + scrollX;
+  const top = clientRect.top + scrollY;
+  return {
+    kind,
+    x: clamp01(left / size.width),
+    y: clamp01(top / size.height),
+    width: clamp01(Math.max(clientRect.width, 0) / size.width),
+    height: clamp01(Math.max(clientRect.height, 0) / size.height),
+    documentWidth: size.width,
+    documentHeight: size.height
+  };
+}
+function spatialTargetViewportRect(target) {
+  const size = documentSize();
+  const scrollX = window.scrollX || 0;
+  const scrollY = window.scrollY || 0;
+  if (target.kind === "point") {
+    return {
+      left: target.x * size.width - scrollX,
+      top: target.y * size.height - scrollY,
+      width: 1,
+      height: 1
+    };
+  }
+  return {
+    left: target.x * size.width - scrollX,
+    top: target.y * size.height - scrollY,
+    width: Math.max(MIN_RECT_DRAG_PX, target.width * size.width),
+    height: Math.max(MIN_RECT_DRAG_PX, target.height * size.height)
+  };
+}
+function spatialTargetPixelSize(target) {
+  return {
+    width: Math.max(0, Math.round(target.width * (target.documentWidth || 0))),
+    height: Math.max(0, Math.round(target.height * (target.documentHeight || 0)))
+  };
+}
+function spatialHost() {
+  const existing = document.getElementById(SPATIAL_HOST_ID);
+  if (existing instanceof HTMLElement) return existing;
+  const host = document.createElement("div");
+  host.id = SPATIAL_HOST_ID;
+  host.setAttribute("data-axhub-spatial-host", "true");
+  host.style.position = "absolute";
+  host.style.left = "0";
+  host.style.top = "0";
+  host.style.width = "0";
+  host.style.height = "0";
+  host.style.pointerEvents = "none";
+  host.style.zIndex = "1";
+  document.body.append(host);
+  return host;
+}
+function ensureSpatialAnchor(anchorId, target) {
+  const id = String(anchorId ?? "").trim();
+  const host = spatialHost();
+  const existing = host.querySelector(`[${SPATIAL_ANCHOR_ATTR}="${CSS.escape(id)}"]`);
+  const anchor = existing instanceof HTMLElement ? existing : document.createElement("div");
+  if (!(existing instanceof HTMLElement)) {
+    anchor.setAttribute(SPATIAL_ANCHOR_ATTR, id);
+    host.append(anchor);
+  }
+  const size = documentSize();
+  const scrollX = window.scrollX || 0;
+  const scrollY = window.scrollY || 0;
+  anchor.setAttribute(SPATIAL_KIND_ATTR, target.kind);
+  anchor.setAttribute("aria-hidden", "true");
+  anchor.style.position = "absolute";
+  anchor.style.pointerEvents = "none";
+  anchor.style.margin = "0";
+  anchor.style.padding = "0";
+  anchor.style.border = "0";
+  anchor.style.background = "transparent";
+  if (target.kind === "point") {
+    const left = target.x * size.width - POINT_ANCHOR_SIZE / 2;
+    const top = target.y * size.height - POINT_ANCHOR_SIZE / 2;
+    anchor.style.left = `${left}px`;
+    anchor.style.top = `${top}px`;
+    anchor.style.width = `${POINT_ANCHOR_SIZE}px`;
+    anchor.style.height = `${POINT_ANCHOR_SIZE}px`;
+  } else {
+    anchor.style.left = `${target.x * size.width}px`;
+    anchor.style.top = `${target.y * size.height}px`;
+    anchor.style.width = `${Math.max(MIN_RECT_DRAG_PX, target.width * size.width)}px`;
+    anchor.style.height = `${Math.max(MIN_RECT_DRAG_PX, target.height * size.height)}px`;
+  }
+  void scrollX;
+  void scrollY;
+  return anchor;
+}
+function removeSpatialAnchor(anchorId) {
+  const id = String(anchorId ?? "").trim();
+  if (!id) return;
+  const host = document.getElementById(SPATIAL_HOST_ID);
+  host?.querySelector(`[${SPATIAL_ANCHOR_ATTR}="${CSS.escape(id)}"]`)?.remove();
+}
+function removeSpatialAnchorByElementKey(elementKey) {
+  removeSpatialAnchor(spatialAnchorIdFromElementKey(elementKey));
+}
+function createSpatialAnchorId() {
+  const cryptoApi = globalThis.crypto;
+  if (cryptoApi && typeof cryptoApi.randomUUID === "function") {
+    return cryptoApi.randomUUID();
+  }
+  return `spatial-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+// vendor/axhub-commentary/src/core/transaction-aggregator.ts
 var TEXT_PREVIEW_MAX_LENGTH = 96;
 var FALLBACK_LABEL_MAX_LENGTH = 64;
 var APPLICABLE_TX_TYPES = /* @__PURE__ */ new Set(["style", "text", "class"]);
@@ -1896,7 +2383,7 @@ function aggregateTransactionsByElement(transactions) {
   return summaries;
 }
 
-// src/core/editor/comment-shortcut-settings.ts
+// vendor/axhub-commentary/src/core/editor/comment-shortcut-settings.ts
 var COMMENT_SHORTCUT_LONG_PRESS_MS = 500;
 var DEFAULT_COMMENT_SHORTCUT_SETTINGS = {
   enabled: false,
@@ -1935,7 +2422,7 @@ function commentShortcutSettingsEqual(a, b) {
   return a.enabled === b.enabled && a.middleClickEnabled === b.middleClickEnabled && a.shortcuts[0] === b.shortcuts[0] && a.shortcuts[1] === b.shortcuts[1];
 }
 
-// src/utils/mobile-detect.ts
+// vendor/axhub-commentary/src/utils/mobile-detect.ts
 var _isMobile = null;
 var _mobileModeOverrideStack = [];
 function getMobileModeOverride() {
@@ -1981,7 +2468,7 @@ function forceAndroidRecomposite() {
   });
 }
 
-// src/core/editor/ui-settings.ts
+// vendor/axhub-commentary/src/core/editor/ui-settings.ts
 var DEFAULT_WEB_EDITOR_UI_SETTINGS = {
   agentProvider: null,
   agentAwake: false,
@@ -2055,7 +2542,7 @@ function applyMobileSettingsOverride(settings) {
   };
 }
 
-// src/core/editor/state.ts
+// vendor/axhub-commentary/src/core/editor/state.ts
 function generateCommentId() {
   const cryptoApi = globalThis.crypto;
   if (cryptoApi && typeof cryptoApi.randomUUID === "function") {
@@ -2077,7 +2564,7 @@ function generateCommentId() {
   return `comment-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 14)}`;
 }
 function ensureElementEditCommentId(meta) {
-  meta.commentId ?? (meta.commentId = generateCommentId());
+  meta.commentId ??= generateCommentId();
   return meta.commentId;
 }
 var DEFAULT_MODIFIERS = {
@@ -2242,6 +2729,8 @@ function createEditorRuntimeState() {
     selectionChromeVisible: true,
     inlineTextEditingActive: false,
     promptCardVisible: false,
+    pickMode: "element",
+    spatialHighlightElementKey: null,
     uiSettings: { ...DEFAULT_WEB_EDITOR_UI_SETTINGS },
     agentConversationByScopeKey: /* @__PURE__ */ new Map(),
     agentTaskByElementKey: /* @__PURE__ */ new Map(),
@@ -2340,7 +2829,7 @@ function filterUnprocessedTransactions(state2, transactions) {
   });
 }
 
-// src/core/editor/marker-anchor.ts
+// vendor/axhub-commentary/src/core/editor/marker-anchor.ts
 function normalizeFiniteNumber(value, fallback = 0) {
   const next = Number(value);
   return Number.isFinite(next) ? next : fallback;
@@ -2426,7 +2915,7 @@ function resolveMarkerAnchorRect(anchor, options) {
   };
 }
 
-// src/core/editor/text-comment-target.ts
+// vendor/axhub-commentary/src/core/editor/text-comment-target.ts
 var TEXT_COMMENT_TARGET_ATTR = "data-we-text-comment-target";
 var TEXT_COMMENT_ID_DATASET_KEY = "weTextCommentId";
 function buildFallbackLocator(selectedText) {
@@ -2467,7 +2956,7 @@ function resolveTextCommentElementMeta(state2, element) {
   };
 }
 
-// src/ui/runtime/commenter-style.ts
+// vendor/axhub-commentary/src/ui/runtime/commenter-style.ts
 function normalizeCommenterName(value) {
   return String(value ?? "").trim();
 }
@@ -2485,7 +2974,7 @@ function buildCommenterColorMap(names) {
   }));
 }
 
-// src/core/editor/annotation-target.ts
+// vendor/axhub-commentary/src/core/editor/annotation-target.ts
 var ANNOTATION_MARKER_NODE_ID_ATTR = "data-axhub-annotation-node-id";
 var ANNOTATION_HOST_ID = "__axhub_annotation_host__";
 var ANNOTATION_PANEL_TARGET_ATTR = "data-axhub-annotation-panel-target";
@@ -2686,7 +3175,7 @@ function findAnnotationMarkerByNodeId(nodeId) {
   }
 }
 
-// src/core/editor/changes.ts
+// vendor/axhub-commentary/src/core/editor/changes.ts
 var CHANGE_MARKER_TASK_LABELS = {
   idle: "\u5F85\u5904\u7406",
   editing: "\u8FDB\u884C\u4E2D",
@@ -2707,6 +3196,24 @@ function createChangesService(options) {
     return String(value ?? "").replace(/\r\n/g, "\n");
   }
   function resolveEditableElementIdentity(element) {
+    const spatialAnchorId = readSpatialAnchorId(element);
+    if (spatialAnchorId) {
+      const elementKey = spatialElementKey(spatialAnchorId);
+      const existing = state2.editMetaByKey.get(elementKey);
+      if (existing) {
+        return {
+          elementKey,
+          locator: existing.locator,
+          label: existing.label
+        };
+      }
+      const kind = readSpatialAnchorKind(element);
+      return {
+        elementKey,
+        locator: createSpatialLocator(spatialAnchorId),
+        label: kind === "rect" ? "\u9009\u6846" : "\u9009\u70B9"
+      };
+    }
     const annotationIdentity = resolveAnnotationElementIdentity(element);
     if (annotationIdentity) {
       return {
@@ -2939,11 +3446,13 @@ function createChangesService(options) {
       return null;
     }
     const { elementKey, locator, label } = resolveEditableElementIdentity(element);
-    return state2.editMetaByKey.get(elementKey) ?? findExistingMetaForLiveElement(element, elementKey, locator, label) ?? getOrCreateEditMeta(
+    const meta = state2.editMetaByKey.get(elementKey) ?? findExistingMetaForLiveElement(element, elementKey, locator, label) ?? getOrCreateEditMeta(
       elementKey,
       locator,
       label
     );
+    hydrateSpatialTarget(meta);
+    return meta;
   }
   function getCommenterDisplayMeta(element) {
     const meta = getMetaForElement(element);
@@ -3073,9 +3582,34 @@ function createChangesService(options) {
     if (meta.changeKinds.length > 0) return;
     if (hasRecordedTweak(meta)) return;
     state2.editMetaByKey.delete(elementKey);
+    removeSpatialAnchorByElementKey(String(elementKey));
+  }
+  function layoutSpatialAnchors() {
+    for (const meta of state2.editMetaByKey.values()) {
+      if (!meta.spatialTarget) continue;
+      const anchorId = spatialAnchorIdFromElementKey(meta.elementKey);
+      if (!anchorId) continue;
+      ensureSpatialAnchor(anchorId, meta.spatialTarget);
+    }
+  }
+  function discardEmptySpatialTarget(element) {
+    const anchorId = readSpatialAnchorId(element);
+    if (!anchorId) return;
+    const elementKey = spatialElementKey(anchorId);
+    const meta = state2.editMetaByKey.get(elementKey);
+    const hasContent = Boolean(
+      normalizeNote2(meta?.note ?? "").trim() || (meta?.images.length ?? 0) > 0 || (meta?.changeKinds.length ?? 0) > 0 || (meta?.skillIds?.length ?? 0) > 0 || (meta?.externalComments?.length ?? 0) > 0
+    );
+    if (hasContent) return;
+    state2.editMetaByKey.delete(elementKey);
+    state2.pendingMarkerAnchors.delete(elementKey);
+    removeSpatialAnchorByElementKey(elementKey);
+    renderChangeMarkers();
+    options.scheduleCacheWrite();
   }
   function renderChangeMarkers() {
     const layer = state2.markerLayer;
+    layoutSpatialAnchors();
     if (!layer) return;
     if (!state2.changeMarkersVisible || state2.promptCardVisible) {
       layer.hidden = true;
@@ -3107,18 +3641,20 @@ function createChangesService(options) {
       const anchor = resolveLiveAnchor(meta.locator, meta.anchor);
       return anchor ? [{ meta, anchor }] : [];
     });
-    const nodes = resolvedMetas.map(({ meta, anchor }, index) => {
+    const nodes = resolvedMetas.flatMap(({ meta, anchor }, index) => {
       const position = getViewportMarkerPosition(anchor);
       const annotationNodeId = extractAnnotationPanelNodeId(meta.locator);
       const detailLines = buildMarkerDetailLines(meta);
       const markerText = String(index + 1);
       const taskState = resolveChangeMarkerTaskState(meta.elementKey);
       const taskLocked = taskState === "editing";
+      const highlighted = state2.spatialHighlightElementKey === meta.elementKey;
       const marker = document.createElement("div");
       marker.className = [
         "we-change-marker",
         annotationNodeId ? "we-change-marker--annotation-note" : "",
-        taskState ? `we-change-marker--task-${taskState}` : ""
+        taskState ? `we-change-marker--task-${taskState}` : "",
+        highlighted ? "we-change-marker--active" : ""
       ].filter(Boolean).join(" ");
       marker.style.left = `${position.left}px`;
       marker.style.top = `${position.top}px`;
@@ -3169,6 +3705,13 @@ function createChangesService(options) {
         details.append(detail);
       }
       const selectMarkedElement = () => {
+        if (meta.spatialTarget) {
+          const anchorId = spatialAnchorIdFromElementKey(meta.elementKey);
+          const spatialElement = anchorId ? ensureSpatialAnchor(anchorId, meta.spatialTarget) : null;
+          if (!spatialElement?.isConnected) return;
+          options.onSelectMarkedElement?.(spatialElement, anchor);
+          return;
+        }
         const element = locateMarkerRenderableElement(meta.locator);
         if (!element || !element.isConnected) return;
         options.onSelectMarkedElement?.(element, anchor);
@@ -3188,7 +3731,25 @@ function createChangesService(options) {
       });
       tooltip.append(label, details);
       marker.append(markerBody, ...taskStatus ? [taskStatus] : [], tooltip);
-      return marker;
+      const pieces = [];
+      if (meta.spatialTarget?.kind === "rect") {
+        const viewport = spatialTargetViewportRect(meta.spatialTarget);
+        const rect = document.createElement("div");
+        rect.className = highlighted ? "we-spatial-rect we-spatial-rect--active" : "we-spatial-rect";
+        rect.style.left = `${viewport.left}px`;
+        rect.style.top = `${viewport.top}px`;
+        rect.style.width = `${viewport.width}px`;
+        rect.style.height = `${viewport.height}px`;
+        rect.addEventListener("click", (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          if (taskLocked) return;
+          selectMarkedElement();
+        });
+        pieces.push(rect);
+      }
+      pieces.push(marker);
+      return pieces;
     });
     layer.hidden = nodes.length === 0;
     layer.replaceChildren(...nodes);
@@ -3645,6 +4206,7 @@ function createChangesService(options) {
     markElementEditsHandled,
     markElementEditsHandledByKey,
     clearElementEditMeta,
+    discardEmptySpatialTarget,
     clearAllEditMeta,
     getSelectedElementNote,
     setChangeMarkersVisible,
@@ -3653,12 +4215,12 @@ function createChangesService(options) {
   };
 }
 
-// src/core/editor/feedback.ts
+// vendor/axhub-commentary/src/core/editor/feedback.ts
 import React from "react";
 import * as ReactDOMClient from "react-dom/client";
 import { App as AntApp, Button, Input, Modal } from "antd";
 
-// src/ui/feedback-bridge.ts
+// vendor/axhub-commentary/src/ui/feedback-bridge.ts
 var currentBridge = null;
 var pendingMessages = [];
 function setWebEditorFeedbackBridge(bridge) {
@@ -3682,7 +4244,7 @@ function flushWebEditorFeedbackMessages() {
   }
 }
 
-// src/core/editor/feedback.ts
+// vendor/axhub-commentary/src/core/editor/feedback.ts
 var PromptDialogContent = React.forwardRef(
   (props, ref) => {
     const [value, setValue] = React.useState(props.defaultValue ?? "");
@@ -3962,7 +4524,7 @@ function createFeedbackService(options) {
   return { confirm, alert, prompt, toast };
 }
 
-// src/core/editor/agent-bridge-internals/constants.ts
+// vendor/axhub-commentary/src/core/editor/agent-bridge-internals/constants.ts
 var AGENT_RECONNECT_DELAY_MS = 3e3;
 var AGENT_CONTEXT_REQUEST_TIMEOUT_MS = 5e3;
 var AGENT_RUN_TIMEOUT_MS = 3e5;
@@ -3996,7 +4558,7 @@ var AGENT_SESSION_NOT_FOUND_CODES = /* @__PURE__ */ new Set([
 ]);
 var AGENT_SUPPORTED_UI_PROVIDERS = ["claude", "codex", "opencode"];
 
-// src/core/editor/agent-bridge-internals/common.ts
+// vendor/axhub-commentary/src/core/editor/agent-bridge-internals/common.ts
 function createRequestId(prefix) {
   const randomPart = Math.random().toString(36).slice(2, 10);
   return `${prefix}_${Date.now().toString(36)}_${randomPart}`;
@@ -4063,7 +4625,7 @@ function parseTimestamp(value, fallback = 0) {
   return fallback;
 }
 
-// src/core/editor/agent-bridge-internals/discovery.ts
+// vendor/axhub-commentary/src/core/editor/agent-bridge-internals/discovery.ts
 function hasAgentServiceIdentity(payload, headers) {
   const serviceId = normalizeString2(payload?.service?.id);
   const appIdentifier = normalizeString2(headers?.get("X-App-Identifier") ?? headers?.get("x-app-identifier"));
@@ -4139,7 +4701,7 @@ function buildAgentWsUrl(apiBaseUrl, apiKey) {
   return url.toString();
 }
 
-// src/core/editor/agent-bridge-internals/errors.ts
+// vendor/axhub-commentary/src/core/editor/agent-bridge-internals/errors.ts
 function mapIntegrationErrorMessage(code, message) {
   if (code === "FRONTEND_NOT_ONLINE") {
     return AGENT_PAGE_OFFLINE_MESSAGE;
@@ -4205,7 +4767,7 @@ function buildCurrentFileDisplayName(targetPath, filePath) {
   return fileName.replace(/\.[^/.]+$/u, "");
 }
 
-// src/core/editor/agent-bridge-internals/session-activity.ts
+// vendor/axhub-commentary/src/core/editor/agent-bridge-internals/session-activity.ts
 function parseAgentStateSyncPayload(value) {
   if (!isMessageRecord(value)) return null;
   const sessionId = typeof value.sessionId === "string" ? value.sessionId.trim() : "";
@@ -4362,7 +4924,7 @@ function matchesSessionActivityTarget(target, item) {
   return false;
 }
 
-// src/core/editor/agent-bridge.ts
+// vendor/axhub-commentary/src/core/editor/agent-bridge.ts
 function readContextCurrentFilePath(context) {
   if (!isMessageRecord(context)) return "";
   const currentFile = context.currentFile;
@@ -7707,7 +8269,7 @@ function createAgentBridgeService(options) {
   };
 }
 
-// src/core/editor/integration-ws.ts
+// vendor/axhub-commentary/src/core/editor/integration-ws.ts
 var DEFAULT_NODE_LIST_LIMIT = 100;
 var INTEGRATION_WS_LOG_PREFIX = "[WebEditorV2][IntegrationWs]";
 var EDITOR_CAPABILITIES = [
@@ -7718,6 +8280,7 @@ var EDITOR_CAPABILITIES = [
   "editor.editing.set"
 ];
 var IntegrationProtocolError = class extends Error {
+  code;
   constructor(code, message) {
     super(message);
     this.code = code;
@@ -8170,7 +8733,7 @@ function createEditorIntegrationWsService(options) {
   };
 }
 
-// src/utils/annotation-comment-bridge.ts
+// vendor/axhub-commentary/src/utils/annotation-comment-bridge.ts
 var ANNOTATION_COMMENT_BRIDGE_KEY = "__AXHUB_ANNOTATION_COMMENT_BRIDGE__";
 var ANNOTATION_MARKER_ATTR = "data-axhub-annotation-marker";
 function readAttr(element, attr) {
@@ -8198,7 +8761,7 @@ async function openAnnotationMarkerCommentTarget(element) {
   return target ? { bridge, target } : null;
 }
 
-// src/core/editor/interaction.ts
+// vendor/axhub-commentary/src/core/editor/interaction.ts
 function createInteractionService(options) {
   const { state: state2, agentBridge } = options;
   function syncShadowHostMount(anchorElement) {
@@ -8299,6 +8862,7 @@ function createInteractionService(options) {
     selectResolvedElement(element, modifiers, selectionAnchor, initialSelectionElement);
   }
   function handleDeselect() {
+    options.changes.discardEmptySpatialTarget(state2.selectedElement);
     closeAnnotationBridgeSelection(null);
     if (!state2.selectedElement && state2.activeTextComment) {
       options.changes.clearPendingSelectionAnchor();
@@ -8622,12 +9186,10 @@ function createInteractionService(options) {
   };
 }
 
-// src/utils/disposables.ts
+// vendor/axhub-commentary/src/utils/disposables.ts
 var Disposer = class {
-  constructor() {
-    this.disposed = false;
-    this.disposers = [];
-  }
+  disposed = false;
+  disposers = [];
   /** Whether this disposer has already been disposed */
   get isDisposed() {
     return this.disposed;
@@ -8700,7 +9262,7 @@ var Disposer = class {
   }
 };
 
-// src/ui/csp-nonce.ts
+// vendor/axhub-commentary/src/ui/csp-nonce.ts
 function resolveCspNonce(ownerDocument) {
   const documentRef = ownerDocument ?? (typeof document !== "undefined" ? document : null);
   if (!documentRef) return void 0;
@@ -8721,7 +9283,7 @@ function resolveCspNonce(ownerDocument) {
   return void 0;
 }
 
-// src/ui/shadow-host.ts
+// vendor/axhub-commentary/src/ui/shadow-host.ts
 var SHADOW_HOST_FOCUS_TRAP_SELECTORS = [
   ".ant-modal-wrap",
   '[role="dialog"]',
@@ -9133,6 +9695,20 @@ var SHADOW_HOST_STYLES = (
     z-index: 9996;
   }
 
+  .we-spatial-rect {
+    position: fixed;
+    border: 1.5px solid #008F5D;
+    background: rgba(0, 143, 93, 0.16);
+    border-radius: 6px;
+    pointer-events: auto;
+    cursor: pointer;
+  }
+
+  .we-spatial-rect--active,
+  .we-change-marker--active {
+    box-shadow: 0 0 0 3px rgba(0, 143, 93, 0.35);
+  }
+
   @keyframes we-change-marker-task-spin {
     to {
       transform: rotate(360deg);
@@ -9522,16 +10098,16 @@ function mountShadowHost(_options = {}) {
   };
 }
 
-// src/ui/runtime/create-web-editor-ui-runtime.tsx
+// vendor/axhub-commentary/src/ui/runtime/create-web-editor-ui-runtime.tsx
 import React20 from "react";
 import { createRoot as createRoot2 } from "react-dom/client";
 import { App as App2, ConfigProvider } from "antd";
 import { StyleProvider, createCache } from "@ant-design/cssinjs";
 
-// src/ui/runtime/runtime-shell.tsx
+// vendor/axhub-commentary/src/ui/runtime/runtime-shell.tsx
 import React19 from "react";
 
-// src/ui/runtime/theme.ts
+// vendor/axhub-commentary/src/ui/runtime/theme.ts
 var ANCHOR_GAP_PX = 12;
 var SAFE_PADDING_PX = 12;
 var PAGE_CONFIG_PANEL_MIN_WIDTH = 232;
@@ -9822,7 +10398,7 @@ function createRuntimeAntdTheme(mode) {
   };
 }
 
-// src/ui/runtime/styles/property-panel-styles.ts
+// vendor/axhub-commentary/src/ui/runtime/styles/property-panel-styles.ts
 var panelContainerStyle = {
   position: "fixed",
   inset: 0,
@@ -10908,7 +11484,7 @@ var PROPERTY_PANEL_LOCAL_STYLES = `
   }
 `;
 
-// src/ui/runtime/styles/popup-root-styles.ts
+// vendor/axhub-commentary/src/ui/runtime/styles/popup-root-styles.ts
 var WEB_EDITOR_POPUP_ROOT_STYLES = `
   @keyframes we-runtime-agent-task-scan {
     0% {
@@ -11461,7 +12037,7 @@ var WEB_EDITOR_POPUP_ROOT_STYLES = `
   }
 `;
 
-// src/ui/runtime/styles/prompt-card-styles.ts
+// vendor/axhub-commentary/src/ui/runtime/styles/prompt-card-styles.ts
 var promptCardStyle = {
   position: "fixed",
   zIndex: POPUP_LAYER_Z_INDEX + 10,
@@ -11482,10 +12058,10 @@ var promptCardStyle = {
   gap: 8
 };
 
-// src/ui/runtime/element-agent-task-overlays.tsx
+// vendor/axhub-commentary/src/ui/runtime/element-agent-task-overlays.tsx
 import React2 from "react";
 
-// src/ui/runtime/session-activity-utils.ts
+// vendor/axhub-commentary/src/ui/runtime/session-activity-utils.ts
 function limitVisibleSessionActivities(items, limit = 3) {
   if (limit <= 0) return [];
   return items.slice(Math.max(0, items.length - limit));
@@ -11510,7 +12086,7 @@ function resolveSessionActivityTarget(options) {
   return null;
 }
 
-// src/ui/runtime/element-agent-task-overlays.tsx
+// vendor/axhub-commentary/src/ui/runtime/element-agent-task-overlays.tsx
 import { Fragment, jsx, jsxs } from "react/jsx-runtime";
 var INLINE_STATUS_MIN_WIDTH = 110;
 var INLINE_STATUS_MIN_HEIGHT = 40;
@@ -11965,14 +12541,14 @@ function ElementAgentTaskOverlays(props) {
   return /* @__PURE__ */ jsx(Fragment, { children: overlayNodes });
 }
 
-// src/ui/runtime/prompt-card-view.tsx
+// vendor/axhub-commentary/src/ui/runtime/prompt-card-view.tsx
 import React9 from "react";
 import { createPortal } from "react-dom";
 
-// src/ui/runtime/mobile-selection-overlay.tsx
+// vendor/axhub-commentary/src/ui/runtime/mobile-selection-overlay.tsx
 import React3 from "react";
 
-// src/core/editor/screenshot.ts
+// vendor/axhub-commentary/src/core/editor/screenshot.ts
 var SCREENSHOT_IMAGE_PROXY_PATH = "/api/export/image-proxy";
 var SCREENSHOT_SETTLE_DELAY_MS = 80;
 function roundDimension(value) {
@@ -12390,7 +12966,7 @@ async function captureElementScreenshot(element, fileNameHint) {
   }
 }
 
-// src/ui/runtime/mobile-selection-overlay.tsx
+// vendor/axhub-commentary/src/ui/runtime/mobile-selection-overlay.tsx
 import { Fragment as Fragment2, jsx as jsx2, jsxs as jsxs2 } from "react/jsx-runtime";
 var OVERLAY_Z_INDEX = POPUP_LAYER_Z_INDEX + 5;
 var THUMBNAIL_MAX_WIDTH_RATIO = 0.85;
@@ -12638,7 +13214,7 @@ function MobileSelectionOverlay(props) {
   ] });
 }
 
-// src/ui/runtime/prompt-card-view.tsx
+// vendor/axhub-commentary/src/ui/runtime/prompt-card-view.tsx
 import {
   CaretRightFilled,
   CheckCircleFilled,
@@ -12654,7 +13230,7 @@ import {
 } from "@ant-design/icons";
 import { Dropdown, Input as Input3, Popconfirm as Popconfirm2, Tooltip as Tooltip3 } from "antd";
 
-// src/ui/prompt-card-position.ts
+// vendor/axhub-commentary/src/ui/prompt-card-position.ts
 function getVisualViewportHeight() {
   if (typeof window !== "undefined" && window.visualViewport && Number.isFinite(window.visualViewport.height)) {
     return window.visualViewport.height;
@@ -12705,7 +13281,7 @@ function computePromptCardPosition(options) {
   return { left: Math.round(left), top: Math.round(top) };
 }
 
-// src/ui/design-tool-export-action.ts
+// vendor/axhub-commentary/src/ui/design-tool-export-action.ts
 function getDesignToolExportLabel(tool) {
   return `\u5BFC\u51FA\u5230 ${tool}`;
 }
@@ -12746,7 +13322,7 @@ function triggerDesignToolExportAction(options) {
   return true;
 }
 
-// src/ui/agent-prompt-action.ts
+// vendor/axhub-commentary/src/ui/agent-prompt-action.ts
 function resolveRunningConversationTitle(sessionReady) {
   return sessionReady ? "AI \u6B63\u5728\u4FEE\u6539" : "AI \u6B63\u5728\u542F\u52A8";
 }
@@ -12817,7 +13393,7 @@ function getAgentPromptBubbleActionState(options) {
   };
 }
 
-// src/ui/runtime/prompt-card-actions.ts
+// vendor/axhub-commentary/src/ui/runtime/prompt-card-actions.ts
 async function executePromptCardCurrentElementAction(options) {
   const {
     currentTarget,
@@ -12834,19 +13410,19 @@ async function executePromptCardCurrentElementAction(options) {
   return true;
 }
 
-// src/ui/runtime/prompt-card-shortcut-label.ts
+// vendor/axhub-commentary/src/ui/runtime/prompt-card-shortcut-label.ts
 function resolvePromptCardCloseActionTitle(platform) {
   const shortcut = platform?.includes("Mac") ? "\u2318 Enter" : "Ctrl + Enter";
   return `\u5173\u95ED\u5E76\u4FDD\u5B58\uFF08${shortcut} / Esc\uFF09`;
 }
 
-// src/ui/runtime/action-buttons.tsx
+// vendor/axhub-commentary/src/ui/runtime/action-buttons.tsx
 import React4 from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { Button as Button2, Tooltip } from "antd";
 import { LoadingOutlined } from "@ant-design/icons";
 
-// src/ui/runtime/popup-container.ts
+// vendor/axhub-commentary/src/ui/runtime/popup-container.ts
 var SELECTION_LOCK_ROOT_SELECTOR = '[data-we-selection-lock-root="true"]';
 var POPUP_ROOT_SELECTOR = `[${WEB_EDITOR_POPUP_ROOT_ATTR}="true"]`;
 var SHADOW_HOST_SELECTOR = "[data-mcp-web-editor]";
@@ -12919,7 +13495,7 @@ function resolveRuntimePopupContainerFromTrigger(trigger, fallbackContainer) {
   return queryPopupRoot(fallbackContainer) ?? queryPopupRoot(rootNode) ?? (isShadowRootNode(rootNode) ? null : queryPopupRoot(fallbackContainer.ownerDocument)) ?? fallbackContainer;
 }
 
-// src/ui/runtime/action-buttons.tsx
+// vendor/axhub-commentary/src/ui/runtime/action-buttons.tsx
 import { jsx as jsx3, jsxs as jsxs3 } from "react/jsx-runtime";
 var ICON_ACTION_TONE_STYLES = {
   neutral: {
@@ -13197,7 +13773,7 @@ function AgentToolbarShell(props) {
   );
 }
 
-// src/ui/runtime/external-editing-status-hint.ts
+// vendor/axhub-commentary/src/ui/runtime/external-editing-status-hint.ts
 function resolveExternalEditingStatusDescription(task, configuredDescription) {
   const fallback = String(task?.message ?? "").trim();
   const override = String(configuredDescription ?? "").trim();
@@ -13210,7 +13786,7 @@ function resolveExternalEditingStatusDescription(task, configuredDescription) {
   return override || fallback;
 }
 
-// src/ui/runtime/agent-ui-state.ts
+// vendor/axhub-commentary/src/ui/runtime/agent-ui-state.ts
 function isAgentTaskRunning(task) {
   return task?.status === "pending" || task?.status === "created";
 }
@@ -13242,7 +13818,7 @@ function deriveAgentUiState(options) {
   };
 }
 
-// src/ui/runtime/prompt-image-strip.tsx
+// vendor/axhub-commentary/src/ui/runtime/prompt-image-strip.tsx
 import React5 from "react";
 import { CloseOutlined } from "@ant-design/icons";
 import { jsx as jsx4, jsxs as jsxs4 } from "react/jsx-runtime";
@@ -13359,12 +13935,12 @@ function PromptImageStrip(props) {
   );
 }
 
-// src/ui/runtime/prompt-card-design-editor.tsx
+// vendor/axhub-commentary/src/ui/runtime/prompt-card-design-editor.tsx
 import React8 from "react";
 import { DeleteOutlined } from "@ant-design/icons";
 import { Empty as Empty2, Popconfirm, Segmented as Segmented2 } from "antd";
 
-// src/ui/property-panel/react-design-panel.tsx
+// vendor/axhub-commentary/src/ui/property-panel/react-design-panel.tsx
 import React6 from "react";
 import {
   Button as Button3,
@@ -15429,7 +16005,7 @@ function normalizeLength(raw) {
   return trimmed;
 }
 
-// src/ui/runtime/prompt-card-scroll-area.tsx
+// vendor/axhub-commentary/src/ui/runtime/prompt-card-scroll-area.tsx
 import React7 from "react";
 import {
   OverlayScrollbarsComponent
@@ -15521,7 +16097,7 @@ function PromptCardScrollArea(props) {
   );
 }
 
-// src/ui/runtime/prompt-card-design-editor.tsx
+// vendor/axhub-commentary/src/ui/runtime/prompt-card-design-editor.tsx
 import { jsx as jsx7, jsxs as jsxs6 } from "react/jsx-runtime";
 var mergedGroupStackStyle = {
   display: "flex",
@@ -15659,7 +16235,7 @@ function PromptCardDesignEditor(props) {
   ] });
 }
 
-// src/ui/runtime/prompt-card-view.tsx
+// vendor/axhub-commentary/src/ui/runtime/prompt-card-view.tsx
 import { Fragment as Fragment4, jsx as jsx8, jsxs as jsxs7 } from "react/jsx-runtime";
 function normalizePromptStyleSummaryLine(line) {
   return line.replace(/^样式\s+/u, "").trim();
@@ -16564,6 +17140,7 @@ var PromptCardView = React9.forwardRef(
     };
     const showPromptTextInput = false;
     const isCurrentAnnotationPanelTarget = isAnnotationPanelTarget(currentTarget);
+    const isSpatialTarget2 = isSpatialAnchorElement(currentTarget);
     const showAnnotationMarkdownEditorButton = Boolean(
       options.showAnnotationMarkdownEditor !== false && annotationEnabled && canEditAnnotationMarkdown && currentTarget
     );
@@ -16585,7 +17162,7 @@ var PromptCardView = React9.forwardRef(
     const annotationManualEditDisabled = annotationManualEditLocatorState.disabled;
     const annotationManualEditMessage = annotationManualEditLocatorState.message;
     const showPromptDesignEditor = Boolean(
-      currentTarget && transactionManager && bubbleStyleEditorOpen && styleDesignEnabled && !isAnnotationSession && !isCurrentAnnotationPanelTarget && !textCommentMode
+      currentTarget && transactionManager && bubbleStyleEditorOpen && styleDesignEnabled && !isAnnotationSession && !isCurrentAnnotationPanelTarget && !isSpatialTarget2 && !textCommentMode
     );
     const styleEditorToggleTitle = bubbleStyleEditorOpen ? "\u5173\u95ED\u6837\u5F0F\u7F16\u8F91" : "\u6253\u5F00\u6837\u5F0F\u7F16\u8F91";
     const promptCardSendActionTitle = currentElementPromptAction.title;
@@ -16816,7 +17393,7 @@ var PromptCardView = React9.forwardRef(
                           onClick: () => setExternalCommentsToolOpen((open) => !open)
                         }
                       ) }) : null,
-                      propertyPanelEnabled && styleDesignEnabled && !hasElementTools && !isAnnotationSession && !textCommentMode && !isCurrentAnnotationPanelTarget ? /* @__PURE__ */ jsx8(
+                      propertyPanelEnabled && styleDesignEnabled && !hasElementTools && !isAnnotationSession && !textCommentMode && !isCurrentAnnotationPanelTarget && !isSpatialTarget2 ? /* @__PURE__ */ jsx8(
                         IconActionButton,
                         {
                           title: styleEditorToggleTitle,
@@ -17674,7 +18251,7 @@ var PromptCardView = React9.forwardRef(
   }
 );
 
-// src/ui/runtime/property-panel-view.tsx
+// vendor/axhub-commentary/src/ui/runtime/property-panel-view.tsx
 import React13 from "react";
 import {
   CheckCircleFilled as CheckCircleFilled2,
@@ -17703,7 +18280,7 @@ import {
   StopOutlined
 } from "@ant-design/icons";
 
-// src/utils/page-animation-toggle.ts
+// vendor/axhub-commentary/src/utils/page-animation-toggle.ts
 var STYLE_TAG_ID = "__commentary_no_animations__";
 var DISABLE_ANIMATIONS_CSS = `
 /* Commentary: page animations disabled */
@@ -17802,7 +18379,7 @@ function setPageAnimationsDisabled(disabled) {
   typewriterCleanup = freezeTypewriterContainers();
 }
 
-// src/ui/runtime/property-panel-view.tsx
+// vendor/axhub-commentary/src/ui/runtime/property-panel-view.tsx
 import {
   Button as Button5,
   Input as Input5,
@@ -17816,7 +18393,7 @@ import {
   Typography as Typography2
 } from "antd";
 
-// src/utils/page-zoom-toggle.ts
+// vendor/axhub-commentary/src/utils/page-zoom-toggle.ts
 var state = {
   enabled: false,
   reservedRightWidth: 0,
@@ -17974,7 +18551,7 @@ function setPageZoomEnabled(enabled, options = {}) {
   attachResizeHandler();
 }
 
-// src/ui/floating-drag.ts
+// vendor/axhub-commentary/src/ui/floating-drag.ts
 var FLOATING_DRAG_POINTER_RELAY_EVENT = "axhub-floating-drag-pointer-relay";
 var WINDOW_CAPTURE = { capture: true, passive: false };
 var SETTLE_DISTANCE_FACTOR = 0.12;
@@ -18401,7 +18978,7 @@ function installFloatingDrag(options) {
   };
 }
 
-// src/ui/panel-compact-position.ts
+// vendor/axhub-commentary/src/ui/panel-compact-position.ts
 function clampNumber3(value, min, max) {
   if (!Number.isFinite(value)) return min;
   const lo = Math.min(min, max);
@@ -18466,12 +19043,12 @@ function dockFloatingPanelRight(options) {
   });
 }
 
-// src/ui/property-panel/react-page-tweak-panel.tsx
+// vendor/axhub-commentary/src/ui/property-panel/react-page-tweak-panel.tsx
 import React11 from "react";
 import { DeleteOutlined as DeleteOutlined3, LinkOutlined as LinkOutlined2 } from "@ant-design/icons";
 import { Button as Button4, Collapse as Collapse2, Empty as Empty4, Tooltip as Tooltip5 } from "antd";
 
-// src/ui/property-panel/react-tweak-panel.tsx
+// vendor/axhub-commentary/src/ui/property-panel/react-tweak-panel.tsx
 import React10 from "react";
 import { CaretRightOutlined, InfoCircleOutlined } from "@ant-design/icons";
 import {
@@ -18967,7 +19544,7 @@ function ReactTweakPanel(props) {
   )) });
 }
 
-// src/ui/property-panel/react-page-tweak-panel.tsx
+// vendor/axhub-commentary/src/ui/property-panel/react-page-tweak-panel.tsx
 import { jsx as jsx10, jsxs as jsxs9 } from "react/jsx-runtime";
 function resolveNextActivePageTweakKeys(params) {
   const { previousKeys, allKeys, initialized } = params;
@@ -19142,7 +19719,7 @@ function ReactPageTweakPanel(props) {
   ) });
 }
 
-// src/ui/runtime/shortcut-capture-card.tsx
+// vendor/axhub-commentary/src/ui/runtime/shortcut-capture-card.tsx
 import React12 from "react";
 import { jsx as jsx11, jsxs as jsxs10 } from "react/jsx-runtime";
 var shortcutCaptureHintStyle = {
@@ -19213,7 +19790,7 @@ var ShortcutCaptureCard = React12.forwardRef(
   }
 );
 
-// src/ui/runtime/runtime-feedback.ts
+// vendor/axhub-commentary/src/ui/runtime/runtime-feedback.ts
 function notifyRuntimeMessage(type, content) {
   sendWebEditorFeedbackMessage({ type, content });
 }
@@ -19221,7 +19798,7 @@ function flushRuntimeMessages() {
   flushWebEditorFeedbackMessages();
 }
 
-// src/ui/runtime/ai-workspace-picker.ts
+// vendor/axhub-commentary/src/ui/runtime/ai-workspace-picker.ts
 var AI_EXECUTION_RECENT_WORKSPACES_LIMIT = 10;
 var normalizePath = (value) => typeof value === "string" ? value.trim() : "";
 var getPathComparisonKey = (value) => {
@@ -19307,7 +19884,7 @@ function buildAiWorkspaceBreadcrumbs(workspacePath) {
   });
 }
 
-// src/ui/runtime/property-panel-view.tsx
+// vendor/axhub-commentary/src/ui/runtime/property-panel-view.tsx
 import { Fragment as Fragment5, jsx as jsx12, jsxs as jsxs11 } from "react/jsx-runtime";
 var AGENT_WAKE_FAILURE_MESSAGE = "AI \u5524\u9192\u5931\u8D25\uFF0C\u8BF7\u5728\u7EC8\u7AEF\u6267\u884C npx @axhub/acp@latest\uFF0C\u518D\u91CD\u8BD5";
 var AGENT_WAKE_TIMEOUT_MS = 12e3;
@@ -21094,27 +21671,34 @@ var PropertyPanelView = React13.forwardRef(
       }
     }, [directoryPickerRecentWorkspaces, directoryPickerState?.path, options]);
     const aiExecutionWorkspaceDisplayName = getPathDisplayName(aiExecutionWorkspacePath);
-    const toggleSelectionMode = React13.useCallback(() => {
-      const nextSelectionModeActive = !selectionModeActive;
-      if (!nextSelectionModeActive) {
-        onDismissSelection?.();
-        onTargetChange(null);
+    const [pickMode, setPickMode] = React13.useState(
+      selectionModeActive ? "element" : "off"
+    );
+    const applyPickMode = React13.useCallback((mode) => {
+      setPickMode(mode);
+      options.onPickModeChange?.(mode);
+      if (mode === "element") {
         onSelectionInteractionLockChange(false);
         onHoverSelectionSuppressedChange(false);
+        onSelectionModeActiveChange(true);
+        return;
       }
-      if (nextSelectionModeActive) {
-        onSelectionInteractionLockChange(false);
-        onHoverSelectionSuppressedChange(false);
-      }
-      onSelectionModeActiveChange(nextSelectionModeActive);
+      onDismissSelection?.();
+      onTargetChange(null);
+      onSelectionInteractionLockChange(false);
+      onHoverSelectionSuppressedChange(false);
+      onSelectionModeActiveChange(false, { keepChangeMarkers: mode !== "off" });
     }, [
       onDismissSelection,
       onHoverSelectionSuppressedChange,
       onSelectionInteractionLockChange,
       onSelectionModeActiveChange,
       onTargetChange,
-      selectionModeActive
+      options
     ]);
+    const toggleSelectionMode = React13.useCallback(() => {
+      applyPickMode(pickMode === "element" ? "off" : "element");
+    }, [applyPickMode, pickMode]);
     const commentarySkillInstallSettingsItem = {
       key: "commentary-skill-install",
       compactControl: true,
@@ -21543,7 +22127,8 @@ var PropertyPanelView = React13.forwardRef(
         captureTargetScreenshot: uiSettings.captureTargetScreenshot,
         pageZoomEnabled: uiSettings.pageZoomEnabled,
         copySkillInstallPromptDisabled: actionBusy,
-        selectionModeActive: selectionModeAvailable && selectionModeActive,
+        selectionModeActive: selectionModeAvailable && pickMode === "element",
+        pickMode,
         fullExitAvailable: Boolean(options.onRequestFullExit),
         annotationEnabled,
         annotationEnableAvailable,
@@ -21582,6 +22167,7 @@ var PropertyPanelView = React13.forwardRef(
       options.aiExecutionRunConcurrency,
       propertyPanelOpen,
       showPropertyPanelToolbarButton,
+      pickMode,
       selectionModeActive,
       toolbarMode,
       uiSettings.disablePageAnimations,
@@ -21700,18 +22286,16 @@ var PropertyPanelView = React13.forwardRef(
             return true;
           case "toggle-selection-mode": {
             if (!selectionModeAvailable) return false;
-            const nextSelectionModeActive = action.active ?? !selectionModeActive;
-            if (!nextSelectionModeActive) {
-              onDismissSelection?.();
-              onTargetChange(null);
-              onSelectionInteractionLockChange(false);
-              onHoverSelectionSuppressedChange(false);
+            const nextSelectionModeActive = action.active ?? pickMode !== "element";
+            applyPickMode(nextSelectionModeActive ? "element" : "off");
+            return true;
+          }
+          case "set-pick-mode": {
+            if (!selectionModeAvailable) return false;
+            if (action.mode !== "off" && action.mode !== "element" && action.mode !== "point" && action.mode !== "rect") {
+              return false;
             }
-            if (nextSelectionModeActive) {
-              onSelectionInteractionLockChange(false);
-              onHoverSelectionSuppressedChange(false);
-            }
-            onSelectionModeActiveChange(nextSelectionModeActive);
+            applyPickMode(action.mode);
             return true;
           }
           case "enable-annotation":
@@ -21759,6 +22343,8 @@ var PropertyPanelView = React13.forwardRef(
         propertyPanelOpen,
         runAction,
         selectionModeAvailable,
+        applyPickMode,
+        pickMode,
         selectionModeActive,
         uiSettings,
         wakeAgentForAction
@@ -22736,7 +23322,7 @@ var PropertyPanelView = React13.forwardRef(
   }
 );
 
-// src/ui/runtime/shared-state.ts
+// vendor/axhub-commentary/src/ui/runtime/shared-state.ts
 function syncDraftAgainstSaved(prev, nextSaved, resetDraft) {
   if (!resetDraft && prev.dirty) {
     return {
@@ -22752,7 +23338,7 @@ function syncDraftAgainstSaved(prev, nextSaved, resetDraft) {
   };
 }
 
-// src/ui/runtime/runtime-effects/use-feedback-bridge.ts
+// vendor/axhub-commentary/src/ui/runtime/runtime-effects/use-feedback-bridge.ts
 import React14 from "react";
 import { App, Button as Button6, Input as Input6 } from "antd";
 var HOST_TOAST_EVENT_NAME = "axhub-commentary-host-toast";
@@ -22968,7 +23554,7 @@ function useFeedbackBridge() {
   }, [app]);
 }
 
-// src/ui/runtime/runtime-effects/use-pointer-tracker.ts
+// vendor/axhub-commentary/src/ui/runtime/runtime-effects/use-pointer-tracker.ts
 import React15 from "react";
 function usePointerTracker() {
   const latestPointerPositionRef = React15.useRef(null);
@@ -22994,7 +23580,7 @@ function usePointerTracker() {
   return latestPointerPositionRef;
 }
 
-// src/ui/runtime/runtime-effects/use-selection-mode-guards.ts
+// vendor/axhub-commentary/src/ui/runtime/runtime-effects/use-selection-mode-guards.ts
 import React16 from "react";
 function useSelectionModeGuards(params) {
   const { propertyPanelOptions, setToolMinimized } = params;
@@ -23058,7 +23644,7 @@ function useSelectionModeGuards(params) {
     [syncSelectionModeAvailability]
   );
   const handleSelectionModeActiveChange = React16.useCallback(
-    (active) => {
+    (active, options) => {
       const nextActive = Boolean(active);
       if (selectionModeActiveRef.current === nextActive) {
         syncSelectionModeAvailability();
@@ -23077,7 +23663,7 @@ function useSelectionModeGuards(params) {
           );
           propertyPanelOptions?.onSelectionChromeVisibleChange?.(true);
         }
-      } else {
+      } else if (!options?.keepChangeMarkers) {
         markerVisibilityBeforeMinimizeRef.current = propertyPanelOptions?.getChangeMarkersVisible?.() ?? true;
         propertyPanelOptions?.onChangeMarkersVisible?.(false, { persist: false });
         propertyPanelOptions?.onSelectionChromeVisibleChange?.(false);
@@ -23146,10 +23732,10 @@ function useSelectionModeGuards(params) {
   };
 }
 
-// src/ui/runtime/runtime-effects/use-clipboard-comment-paste.ts
+// vendor/axhub-commentary/src/ui/runtime/runtime-effects/use-clipboard-comment-paste.ts
 import React17 from "react";
 
-// src/ui/runtime/dom-utils.ts
+// vendor/axhub-commentary/src/ui/runtime/dom-utils.ts
 function isEditableOrFormControl(element) {
   if (!(element instanceof HTMLElement)) return false;
   const nearestControl = element.closest(
@@ -23174,7 +23760,7 @@ function isIframeElement(node) {
   return node.tagName === "IFRAME";
 }
 
-// src/ui/runtime/image-attachments.ts
+// vendor/axhub-commentary/src/ui/runtime/image-attachments.ts
 var MAX_PROMPT_IMAGE_ATTACHMENTS = 3;
 var SVG_NAMESPACE = "http://www.w3.org/2000/svg";
 function createAttachmentId() {
@@ -23296,7 +23882,7 @@ function buildPromptImageAttachmentSignature(elementKey, image) {
   ].join("::");
 }
 
-// src/ui/runtime/runtime-effects/use-clipboard-comment-paste.ts
+// vendor/axhub-commentary/src/ui/runtime/runtime-effects/use-clipboard-comment-paste.ts
 var IMAGE_DEDUP_WINDOW_MS = 450;
 function getWindowRuntimeRecord(target) {
   return target;
@@ -23851,7 +24437,7 @@ function useClipboardCommentPaste(params) {
   return pasteDebugStatsRef;
 }
 
-// src/ui/runtime/runtime-effects/use-outside-click-selection-restore.ts
+// vendor/axhub-commentary/src/ui/runtime/runtime-effects/use-outside-click-selection-restore.ts
 import React18 from "react";
 function isElementNode(node) {
   return typeof Element !== "undefined" && node instanceof Element;
@@ -23914,7 +24500,7 @@ function useOutsideClickSelectionRestore(params) {
   ]);
 }
 
-// src/ui/runtime/prompt-text-limit.ts
+// vendor/axhub-commentary/src/ui/runtime/prompt-text-limit.ts
 var MAX_PROMPT_TEXT_BYTES = 1024 * 1024;
 var PROMPT_TEXT_LIMIT_MESSAGE = "\u6279\u6CE8\u6587\u672C\u8D85\u8FC7 1 MB\uFF0C\u8BF7\u62C6\u5206\u540E\u518D\u8BD5\u3002";
 function getPromptTextByteLength(value) {
@@ -23930,7 +24516,7 @@ function isPromptTextChangeAllowed(previous, next) {
   return nextBytes < getPromptTextByteLength(previous);
 }
 
-// src/ui/runtime/plain-text-selection.ts
+// vendor/axhub-commentary/src/ui/runtime/plain-text-selection.ts
 function resolveSelectionRange(element) {
   const ownerDocument = element.ownerDocument;
   const selection = ownerDocument.getSelection?.();
@@ -23988,7 +24574,7 @@ function insertLineBreakAtSelection(element) {
   ]);
 }
 
-// src/core/text-content.ts
+// vendor/axhub-commentary/src/core/text-content.ts
 function normalizeEditableText(value) {
   return String(value ?? "").replace(/\r\n?/g, "\n").split("\n").map((line) => line.replace(/[^\S\n]+/g, " ").trim()).join("\n").replace(/^\n+|\n+$/g, "");
 }
@@ -24036,7 +24622,7 @@ function writeEditableText(element, value) {
   element.replaceChildren(...nodes);
 }
 
-// src/ui/runtime/runtime-shell.tsx
+// vendor/axhub-commentary/src/ui/runtime/runtime-shell.tsx
 import { jsx as jsx13, jsxs as jsxs12 } from "react/jsx-runtime";
 function normalizeRuntimeUiSettings(settings, interactionProfile) {
   const normalized = applyMobileSettingsOverride(
@@ -25302,7 +25888,7 @@ function WebEditorUiApp(props) {
   ] });
 }
 
-// src/ui/runtime/queued-bridge.ts
+// vendor/axhub-commentary/src/ui/runtime/queued-bridge.ts
 function createQueuedBridge(getApi) {
   const queue = [];
   return {
@@ -25325,7 +25911,7 @@ function createQueuedBridge(getApi) {
   };
 }
 
-// src/ui/runtime/create-web-editor-ui-runtime.tsx
+// vendor/axhub-commentary/src/ui/runtime/create-web-editor-ui-runtime.tsx
 import { jsx as jsx14, jsxs as jsxs13 } from "react/jsx-runtime";
 function subscribeDeferredHostToolbarState(options) {
   const current = options.getCurrent();
@@ -25446,6 +26032,7 @@ function createWebEditorUiRuntime(options) {
     pageZoomEnabled: false,
     copySkillInstallPromptDisabled: true,
     selectionModeActive: options.initialSelectionModeActive ?? true,
+    pickMode: options.initialSelectionModeActive ?? true ? "element" : "off",
     fullExitAvailable: false,
     annotationEnabled: false,
     annotationEnableAvailable: false,
@@ -25572,7 +26159,7 @@ function createWebEditorUiRuntime(options) {
   };
 }
 
-// src/overlay/canvas-overlay.ts
+// vendor/axhub-commentary/src/overlay/canvas-overlay.ts
 var CANVAS_ATTR = "data-mcp-canvas";
 var CANVAS_ATTR_VALUE = "overlay";
 var HOVER_ANIMATION_DURATION_MS = 100;
@@ -26153,7 +26740,7 @@ function createCanvasOverlay(options) {
   };
 }
 
-// src/core/snap-engine.ts
+// vendor/axhub-commentary/src/core/snap-engine.ts
 function isFiniteNumber(value) {
   return typeof value === "number" && Number.isFinite(value);
 }
@@ -26659,7 +27246,7 @@ function computeDistanceLabels(params) {
   return labels;
 }
 
-// src/overlay/handles-controller.ts
+// vendor/axhub-commentary/src/overlay/handles-controller.ts
 var MIN_BORDER_BOX_SIZE_PX = 1;
 var RESIZE_DRAG_THRESHOLD_PX = 3;
 var HANDLE_DIRS = ["nw", "n", "ne", "e", "se", "s", "sw", "w"];
@@ -27293,7 +27880,7 @@ function createHandlesController(options) {
   return { setTarget, setSelectionRect, dispose };
 }
 
-// src/overlay/parent-select-corner.ts
+// vendor/axhub-commentary/src/overlay/parent-select-corner.ts
 var PARENT_CORNER_INSET_PX = 0;
 var PARENT_CORNER_MIN_WIDTH_PX = 88;
 var PARENT_CORNER_MIN_HEIGHT_PX = 56;
@@ -27409,7 +27996,7 @@ function createParentSelectCorner(options) {
   };
 }
 
-// src/utils/annotation-shadow-hit-test.ts
+// vendor/axhub-commentary/src/utils/annotation-shadow-hit-test.ts
 var AXHUB_ANNOTATION_HOST_ID = "__axhub_annotation_host__";
 var AXHUB_ANNOTATION_SHELL_IDS = /* @__PURE__ */ new Set([
   AXHUB_ANNOTATION_HOST_ID,
@@ -27597,7 +28184,7 @@ function getAxhubAnnotationShadowHitElementAtPoint(x, y) {
   return elements.find((element) => !isNearFullViewportElement(element)) ?? elements[0] ?? null;
 }
 
-// src/selection/selection-engine.ts
+// vendor/axhub-commentary/src/selection/selection-engine.ts
 var MAX_HIT_ELEMENTS = 8;
 var MAX_ANCESTOR_DEPTH = 6;
 var MAX_CANDIDATES = 60;
@@ -28061,7 +28648,7 @@ function createSelectionEngine(options) {
   };
 }
 
-// src/selection/text-comment-manager.ts
+// vendor/axhub-commentary/src/selection/text-comment-manager.ts
 var CONTEXT_CHARS = 50;
 var TEXT_COMMENT_HIGHLIGHT_NAME = "axhub-web-editor-text-comment";
 var TEXT_COMMENT_HIGHLIGHT_STYLE_ID = "axhub-web-editor-text-comment-style";
@@ -28272,7 +28859,7 @@ function createTextCommentManager(options) {
   };
 }
 
-// src/core/event-controller.ts
+// vendor/axhub-commentary/src/core/event-controller.ts
 var CAPTURE_OPTIONS = {
   capture: true,
   passive: false
@@ -28807,7 +29394,7 @@ function createEventController(options) {
         });
         return;
       }
-      if (onStartDrag && selected && selected.isConnected && !(isElementInteractionLocked?.(selected) ?? false) && isEventWithinElement(event, selected)) {
+      if (onStartDrag && selected && selected.isConnected && !isSpatialAnchorElement(selected) && !(isElementInteractionLocked?.(selected) ?? false) && isEventWithinElement(event, selected)) {
         const isPointerOrigin = hasPointerEvents && event instanceof PointerEvent;
         dragCandidate = {
           pointerId: getEventPointerId(event),
@@ -29031,7 +29618,7 @@ function createEventController(options) {
   };
 }
 
-// src/core/position-tracker.ts
+// vendor/axhub-commentary/src/core/position-tracker.ts
 var PASSIVE_LISTENER = { passive: true };
 var RECT_EPSILON2 = 0.5;
 var SELECTION_MUTATION_OPTIONS = {
@@ -29211,7 +29798,7 @@ function createPositionTracker(options) {
   };
 }
 
-// src/core/transaction-manager.ts
+// vendor/axhub-commentary/src/core/transaction-manager.ts
 var DEFAULT_MAX_HISTORY = 100;
 var DEFAULT_MERGE_WINDOW_MS = 800;
 var KEYBIND_OPTIONS = {
@@ -30297,7 +30884,7 @@ function createTransactionManager(options = {}) {
   };
 }
 
-// src/core/perf-monitor.ts
+// vendor/axhub-commentary/src/core/perf-monitor.ts
 var DEFAULT_FPS_UI_INTERVAL_MS = 500;
 var DEFAULT_MEMORY_SAMPLE_INTERVAL_MS = 1e3;
 function isFiniteNumber3(value) {
@@ -30463,7 +31050,7 @@ function createPerfMonitor(options) {
   };
 }
 
-// src/core/design-tokens/token-detector.ts
+// vendor/axhub-commentary/src/core/design-tokens/token-detector.ts
 var DEFAULT_MAX_DECLARATIONS_PER_TOKEN = 50;
 var DEFAULT_MAX_INLINE_DEPTH = 8;
 function createTokenDetector(options = {}) {
@@ -30722,7 +31309,7 @@ function createTokenDetector(options = {}) {
   };
 }
 
-// src/core/design-tokens/token-resolver.ts
+// vendor/axhub-commentary/src/core/design-tokens/token-resolver.ts
 function createTokenResolver(options = {}) {
   const enableProbe = Boolean(options.enableProbe);
   function formatCssVar(name, fallback) {
@@ -30822,7 +31409,7 @@ function createTokenResolver(options = {}) {
   };
 }
 
-// src/core/design-tokens/design-tokens-service.ts
+// vendor/axhub-commentary/src/core/design-tokens/design-tokens-service.ts
 function createDesignTokensService(options = {}) {
   const disposer = new Disposer();
   const getNow = options.now ?? (() => performance.now());
@@ -31018,7 +31605,7 @@ function createDesignTokensService(options = {}) {
   };
 }
 
-// src/design-tool-export.ts
+// vendor/axhub-commentary/src/design-tool-export.ts
 var exportCoreLoader = async () => import("axhub-export-core");
 function isExportableDesignElement(element) {
   return element instanceof HTMLElement && element.isConnected;
@@ -31107,7 +31694,135 @@ async function exportSelectionToDesignTool(tool, element) {
   await copyAxurePayload(payload);
 }
 
-// src/core/editor/text-session.ts
+// vendor/axhub-commentary/src/core/editor/spatial-pick-controller.ts
+function createSpatialPickController(options) {
+  const overlay = document.createElement("div");
+  overlay.setAttribute("data-axhub-spatial-pick", "true");
+  overlay.style.position = "fixed";
+  overlay.style.inset = "0";
+  overlay.style.zIndex = "8000";
+  overlay.style.background = "transparent";
+  overlay.style.pointerEvents = "none";
+  overlay.style.cursor = "crosshair";
+  const draft = document.createElement("div");
+  draft.style.position = "fixed";
+  draft.style.display = "none";
+  draft.style.border = "1.5px solid #008F5D";
+  draft.style.background = "rgba(0, 143, 93, 0.16)";
+  draft.style.pointerEvents = "none";
+  overlay.append(draft);
+  options.container.append(overlay);
+  let mode = "off";
+  let suspended = false;
+  let dragging = false;
+  let startX = 0;
+  let startY = 0;
+  function syncPointerEvents() {
+    const active = (mode === "point" || mode === "rect") && !suspended;
+    overlay.style.pointerEvents = active ? "auto" : "none";
+    overlay.style.cursor = active ? "crosshair" : "default";
+    if (!active) {
+      dragging = false;
+      draft.style.display = "none";
+    }
+  }
+  function commitRect(kind, left, top, width, height) {
+    options.onCommit({
+      kind,
+      rect: { left, top, width, height }
+    });
+  }
+  function onPointerDown(event) {
+    if (event.button !== 0) return;
+    if (mode !== "point" && mode !== "rect") return;
+    if (suspended) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (mode === "point") {
+      commitRect("point", event.clientX, event.clientY, 1, 1);
+      return;
+    }
+    dragging = true;
+    startX = event.clientX;
+    startY = event.clientY;
+    draft.style.display = "block";
+    draft.style.left = `${startX}px`;
+    draft.style.top = `${startY}px`;
+    draft.style.width = "0px";
+    draft.style.height = "0px";
+    overlay.setPointerCapture?.(event.pointerId);
+  }
+  function onPointerMove(event) {
+    if (!dragging || mode !== "rect") return;
+    event.preventDefault();
+    event.stopPropagation();
+    const left = Math.min(startX, event.clientX);
+    const top = Math.min(startY, event.clientY);
+    const width = Math.abs(event.clientX - startX);
+    const height = Math.abs(event.clientY - startY);
+    draft.style.left = `${left}px`;
+    draft.style.top = `${top}px`;
+    draft.style.width = `${width}px`;
+    draft.style.height = `${height}px`;
+  }
+  function finishDrag(event, commit) {
+    if (!dragging) return;
+    dragging = false;
+    draft.style.display = "none";
+    try {
+      overlay.releasePointerCapture?.(event.pointerId);
+    } catch {
+    }
+    if (!commit || mode !== "rect") return;
+    const left = Math.min(startX, event.clientX);
+    const top = Math.min(startY, event.clientY);
+    const width = Math.abs(event.clientX - startX);
+    const height = Math.abs(event.clientY - startY);
+    if (width < MIN_RECT_DRAG_PX || height < MIN_RECT_DRAG_PX) return;
+    commitRect("rect", left, top, width, height);
+  }
+  function onPointerUp(event) {
+    if (!dragging) return;
+    event.preventDefault();
+    event.stopPropagation();
+    finishDrag(event, true);
+  }
+  function onPointerCancel(event) {
+    finishDrag(event, false);
+  }
+  function onKeyDown(event) {
+    if (event.key !== "Escape" || !dragging) return;
+    dragging = false;
+    draft.style.display = "none";
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  overlay.addEventListener("pointerdown", onPointerDown);
+  overlay.addEventListener("pointermove", onPointerMove);
+  overlay.addEventListener("pointerup", onPointerUp);
+  overlay.addEventListener("pointercancel", onPointerCancel);
+  window.addEventListener("keydown", onKeyDown, true);
+  return {
+    setMode(nextMode) {
+      mode = nextMode;
+      syncPointerEvents();
+    },
+    setSuspended(nextSuspended) {
+      suspended = nextSuspended;
+      syncPointerEvents();
+    },
+    dispose() {
+      overlay.removeEventListener("pointerdown", onPointerDown);
+      overlay.removeEventListener("pointermove", onPointerMove);
+      overlay.removeEventListener("pointerup", onPointerUp);
+      overlay.removeEventListener("pointercancel", onPointerCancel);
+      window.removeEventListener("keydown", onKeyDown, true);
+      overlay.remove();
+    }
+  };
+}
+
+// vendor/axhub-commentary/src/core/editor/text-session.ts
 function normalizeTextForEditorInput(value) {
   return normalizeEditableText(value);
 }
@@ -31213,7 +31928,7 @@ function createTextSessionService(options) {
   };
 }
 
-// src/core/editor/target-screenshot.ts
+// vendor/axhub-commentary/src/core/editor/target-screenshot.ts
 function estimateDataUrlBytes(data) {
   const separatorIndex = data.indexOf(",");
   if (separatorIndex < 0) return 0;
@@ -31241,7 +31956,7 @@ async function captureTargetScreenshot(element, commentId, options = {}) {
   };
 }
 
-// src/core/editor/target-screenshot-coordinator.ts
+// vendor/axhub-commentary/src/core/editor/target-screenshot-coordinator.ts
 function isTargetScreenshot(image) {
   return image.source === "target-screenshot";
 }
@@ -31305,7 +32020,7 @@ function createTargetScreenshotCoordinator(options) {
   };
 }
 
-// src/core/editor/lifecycle.ts
+// vendor/axhub-commentary/src/core/editor/lifecycle.ts
 var SELECTION_MODE_HOTKEY_SHORTCUT_LABEL = "Ctrl / Cmd + S";
 function createLifecycleService(deps) {
   const { state: state2, services, onStatusChange } = deps;
@@ -31315,6 +32030,7 @@ function createLifecycleService(deps) {
     options.agentBridge.enableContextAppend = void 0;
   }
   let inlineTextEditingElement = null;
+  let spatialPickController = null;
   let pendingCommentContextSync = false;
   let routeChangeCleanup = null;
   let interactionProfileRestartQueued = false;
@@ -31495,6 +32211,27 @@ ${externalSection}` : promptWithSkills;
       }
     }
     state2.positionTracker?.forceUpdate(true);
+  }
+  function settleHostExternalEditing(editingRun, terminalState) {
+    if (!editingRun) return;
+    for (const target of editingRun.targetRefs) {
+      const existing = services.agentBridge.getTaskStateByElementKey?.(target.elementKey) ?? null;
+      const stillRunning = Boolean(
+        existing && existing.origin === "external-editing" && !existing.dismissed && (existing.status === "pending" || existing.status === "created")
+      );
+      if (stillRunning) {
+        services.agentBridge.clearExternalEditingStateByElementKey?.(target.elementKey);
+      }
+      services.persistence.recordCommentTaskState?.(
+        target.elementKey,
+        terminalState,
+        editingRun.taskRef
+      );
+    }
+    services.changes.renderChangeMarkers();
+    state2.positionTracker?.forceUpdate(true);
+    state2.propertyPanel?.refresh();
+    onStatusChange?.();
   }
   let lastHostAiActionError = null;
   async function runHostAiAction(action) {
@@ -31729,6 +32466,8 @@ ${externalSection}` : promptWithSkills;
     routeChangeCleanup = null;
     state2.uiResizeCleanup?.();
     state2.uiResizeCleanup = null;
+    spatialPickController?.dispose();
+    spatialPickController = null;
     state2.propertyPanel?.dispose();
     state2.propertyPanel = null;
     state2.tokensService?.dispose();
@@ -32398,6 +33137,48 @@ ${externalSection}` : promptWithSkills;
       markerLayer.hidden = true;
       elements.uiRoot.append(markerLayer);
       state2.markerLayer = markerLayer;
+      spatialPickController?.dispose();
+      spatialPickController = createSpatialPickController({
+        container: elements.uiRoot,
+        onCommit: (commit) => {
+          const target = measureSpatialTarget(commit.kind, commit.rect);
+          const anchorId = createSpatialAnchorId();
+          const anchorElement = ensureSpatialAnchor(anchorId, target);
+          const elementKey = spatialElementKey(anchorId);
+          const label = commit.kind === "rect" ? "\u9009\u6846" : "\u9009\u70B9";
+          const meta = services.changes.getOrCreateEditMeta(
+            elementKey,
+            createSpatialLocator(anchorId),
+            label
+          );
+          meta.spatialTarget = target;
+          meta.label = label;
+          const bounds = anchorElement.getBoundingClientRect();
+          meta.anchor = createMarkerAnchor({
+            clientX: bounds.left + bounds.width / 2,
+            clientY: bounds.top + bounds.height / 2,
+            scrollX: window.scrollX,
+            scrollY: window.scrollY,
+            viewportWidth: window.innerWidth,
+            isFixed: false,
+            offsetX: bounds.width / 2,
+            offsetY: bounds.height / 2
+          });
+          state2.pendingMarkerAnchors.set(elementKey, meta.anchor);
+          state2.spatialHighlightElementKey = elementKey;
+          state2.eventController?.setMode("selecting");
+          services.interaction.handleSelect(
+            anchorElement,
+            DEFAULT_MODIFIERS,
+            {
+              clientX: bounds.left + bounds.width / 2,
+              clientY: bounds.top + bounds.height / 2
+            }
+          );
+          services.interaction.enterCommentInput("bubble-card");
+          spatialPickController?.setSuspended(true);
+        }
+      });
       state2.canvasOverlay = createCanvasOverlay({
         container: elements.overlayRoot
       });
@@ -32410,6 +33191,8 @@ ${externalSection}` : promptWithSkills;
       const interactionProfile = resolveActiveInteractionProfile();
       const isTextComment = interactionProfile === "text-comment";
       const initialSelectionModeActive = !isTextComment && options.ui.initialSelectionModeActive;
+      state2.pickMode = initialSelectionModeActive ? "element" : "off";
+      spatialPickController?.setMode(state2.pickMode);
       if (isTextComment) {
         const textCommentTarget = document.createElement("div");
         textCommentTarget.setAttribute(TEXT_COMMENT_TARGET_ATTR, "true");
@@ -32674,8 +33457,10 @@ ${externalSection}` : promptWithSkills;
               if (!handled) {
                 const message = lastHostAiActionError || "\u5BBF\u4E3B\u6682\u672A\u5904\u7406 AI \u6267\u884C\u8BF7\u6C42\u3002";
                 markHostExternalEditingError(editingRun, message);
+                settleHostExternalEditing(editingRun, "error");
                 throw new Error(message);
               }
+              settleHostExternalEditing(editingRun, "completed");
               return;
             }
             const targetElements = resolvePromptTargets(element);
@@ -32699,8 +33484,10 @@ ${externalSection}` : promptWithSkills;
               if (!handled) {
                 const message = lastHostAiActionError || "\u5BBF\u4E3B\u6682\u672A\u5904\u7406 AI \u6267\u884C\u8BF7\u6C42\u3002";
                 markHostExternalEditingError(editingRun, message);
+                settleHostExternalEditing(editingRun, "error");
                 throw new Error(message);
               }
+              settleHostExternalEditing(editingRun, "completed");
               return;
             }
             if (!element?.isConnected) {
@@ -32978,9 +33765,24 @@ ${externalSection}` : promptWithSkills;
           onPromptCardVisibleChange: (visible) => {
             if (state2.promptCardVisible === visible) return;
             state2.promptCardVisible = visible;
+            spatialPickController?.setSuspended(visible);
             services.changes.renderChangeMarkers();
             state2.positionTracker?.forceUpdate(true);
             onStatusChange?.();
+          },
+          onPickModeChange: (mode) => {
+            state2.pickMode = mode;
+            spatialPickController?.setMode(mode);
+            if (!state2.eventController || isTextComment) return;
+            if (mode === "point" || mode === "rect") {
+              state2.eventController.setMode("interaction", { allowPageInteraction: false });
+              return;
+            }
+            if (mode === "element") {
+              const selectedElement = state2.selectedElement;
+              const hasSelection = !!selectedElement && selectedElement.isConnected;
+              state2.eventController.setMode(hasSelection ? "selecting" : "hover");
+            }
           },
           onToggleSelectionMode: (enabled, toggleOptions) => {
             if (!state2.eventController) {
@@ -32990,6 +33792,10 @@ ${externalSection}` : promptWithSkills;
               state2.eventController.setMode("interaction", {
                 allowPageInteraction: true
               });
+              return;
+            }
+            if (state2.pickMode === "point" || state2.pickMode === "rect") {
+              state2.eventController.setMode("interaction", { allowPageInteraction: false });
               return;
             }
             const selectedElement = state2.selectedElement;
@@ -33093,6 +33899,8 @@ ${externalSection}` : promptWithSkills;
     routeChangeCleanup = null;
     state2.uiResizeCleanup?.();
     state2.uiResizeCleanup = null;
+    spatialPickController?.dispose();
+    spatialPickController = null;
     state2.tokensService?.dispose();
     state2.tokensService = null;
     state2.eventController?.dispose();
@@ -33388,6 +34196,8 @@ ${externalSection}` : promptWithSkills;
     state2.tokensService = null;
     state2.uiResizeCleanup?.();
     state2.uiResizeCleanup = null;
+    spatialPickController?.dispose();
+    spatialPickController = null;
     state2.shadowHost?.dispose();
     state2.shadowHost = null;
     clearEditorRuntimeRefs(state2);
@@ -33418,7 +34228,7 @@ ${externalSection}` : promptWithSkills;
   };
 }
 
-// src/core/editor/local-actions.ts
+// vendor/axhub-commentary/src/core/editor/local-actions.ts
 function createLocalActionsService(options) {
   function isMissingCurrentChangeError(error) {
     const normalized = String(error ?? "").trim();
@@ -33585,7 +34395,7 @@ function createLocalActionsService(options) {
   };
 }
 
-// src/core/editor/persisted-ui-settings.ts
+// vendor/axhub-commentary/src/core/editor/persisted-ui-settings.ts
 function readPersistedWebEditorUiSettings(value) {
   return sanitizeWebEditorUiSettings(value);
 }
@@ -33593,7 +34403,7 @@ function preparePersistedWebEditorUiSettings(settings) {
   return sanitizeWebEditorUiSettings(settings);
 }
 
-// src/core/editor/persistence.ts
+// vendor/axhub-commentary/src/core/editor/persistence.ts
 var CACHE_VERSION = 6;
 var CACHE_KEY_PREFIX = "web-editor-v2-cache:";
 var MARKER_VISIBILITY_KEY_PREFIX = "web-editor-v2-markers:";
@@ -34489,11 +35299,17 @@ function createPersistenceService(options) {
     });
     persistCommentStateDocument();
   }
+  function isUntrackedEditingState(commentState) {
+    if (!commentState || commentState.state !== "editing") return false;
+    return !commentState.provider && !commentState.sessionId && !commentState.requestId;
+  }
   function getCommentTaskState(elementKey) {
     const normalizedElementKey = normalizeElementRecordKey(elementKey);
     if (!normalizedElementKey) return null;
     const commentId = state2.editMetaByKey.get(normalizedElementKey)?.commentId;
-    return commentId ? commentStateByCommentId.get(commentId)?.state ?? null : null;
+    const commentState = commentId ? commentStateByCommentId.get(commentId) : null;
+    if (!commentState || isUntrackedEditingState(commentState)) return null;
+    return commentState.state;
   }
   function resetTerminalCommentStateForElement(elementKey) {
     const normalizedElementKey = normalizeElementRecordKey(elementKey);
@@ -34602,6 +35418,7 @@ function createPersistenceService(options) {
         voiceElementKey: meta.voiceElementKey,
         voiceTargetRef: meta.voiceTargetRef,
         voiceTarget: meta.voiceTarget,
+        spatialTarget: meta.spatialTarget ?? null,
         anchorPlacement: meta.anchorPlacement,
         author: meta.author,
         externalComments: meta.externalComments?.map((comment) => ({ ...comment })),
@@ -34713,6 +35530,9 @@ function createPersistenceService(options) {
           dirtySince: meta.dirtySince
         };
       }
+      if (meta?.spatialTarget) {
+        entry.spatialTarget = meta.spatialTarget;
+      }
       if (!entry.textChange && !entry.styleChanges && !entry.tweak && !entry.note && !(entry.skillIds?.length ?? 0) && !(entry.externalComments?.length ?? 0)) continue;
       entries.push(entry);
       if (elementKey) {
@@ -34745,6 +35565,7 @@ function createPersistenceService(options) {
         voiceElementKey: meta.voiceElementKey,
         voiceTargetRef: meta.voiceTargetRef,
         voiceTarget: meta.voiceTarget,
+        spatialTarget: meta.spatialTarget ?? null,
         anchorPlacement: meta.anchorPlacement,
         author: meta.author,
         externalComments: meta.externalComments?.map((comment) => ({ ...comment })),
@@ -34813,6 +35634,11 @@ function createPersistenceService(options) {
       if (isLegacyTextCommentCacheEntry) {
         continue;
       }
+      const restoredSpatialTarget = normalizeSpatialTarget(entry.spatialTarget);
+      const restoredSpatialId = spatialAnchorIdFromElementKey(String(entry.elementKey ?? ""));
+      if (restoredSpatialTarget && restoredSpatialId) {
+        ensureSpatialAnchor(restoredSpatialId, restoredSpatialTarget);
+      }
       const annotationPanelIdentity = normalizeAnnotationPanelCacheIdentity(entry.locator);
       if (annotationPanelIdentity && annotationSourceNodeIds && !annotationSourceNodeIds.has(
         annotationPanelIdentity.elementKey.replace(/^annotation-panel:/, "")
@@ -34822,9 +35648,9 @@ function createPersistenceService(options) {
       const entryLocator = annotationPanelIdentity?.locator ?? entry.locator;
       const liveIdentity = resolveCommentaryElementIdentity(entryLocator);
       const element = liveIdentity?.element ?? null;
-      const canRestoreWithoutLiveElement = Boolean(annotationPanelIdentity) && Boolean(entry.marker);
+      const canRestoreWithoutLiveElement = Boolean(restoredSpatialTarget && restoredSpatialId) || Boolean(annotationPanelIdentity) && Boolean(entry.marker);
       if ((!element || !element.isConnected) && !canRestoreWithoutLiveElement) continue;
-      const resolvedElementKey = annotationPanelIdentity?.elementKey ?? liveIdentity?.elementKey ?? locatorKey(entryLocator);
+      const resolvedElementKey = restoredSpatialId ? String(entry.elementKey ?? "") : annotationPanelIdentity?.elementKey ?? liveIdentity?.elementKey ?? locatorKey(entryLocator);
       const resolvedLabel = String(entry.label ?? "").trim() || (element ? generateFullElementLabel(element, entryLocator.shadowHostChain) : "Annotation Panel");
       const meta = changes.getOrCreateEditMeta(
         resolvedElementKey,
@@ -34844,6 +35670,7 @@ function createPersistenceService(options) {
         delete meta.skillIds;
       }
       meta.anchor = entry.marker ? normalizeMarkerAnchor(entry.marker) ?? meta.anchor : meta.anchor;
+      meta.spatialTarget = normalizeSpatialTarget(entry.spatialTarget) ?? meta.spatialTarget ?? null;
       meta.voiceCreateOperationId = entry.voiceCreateOperationId;
       meta.voiceElementKey = entry.voiceElementKey;
       meta.voiceTargetRef = entry.voiceTargetRef;
@@ -35147,7 +35974,7 @@ function createPersistenceService(options) {
   };
 }
 
-// src/core/editor/conversation-task-monitor.ts
+// vendor/axhub-commentary/src/core/editor/conversation-task-monitor.ts
 var RETRY_DELAYS_MS = [1e3, 3e3, 1e4, 3e4];
 function normalizeText6(value) {
   return typeof value === "string" ? value.trim() : "";
@@ -35223,7 +36050,7 @@ function createConversationTaskMonitor(options) {
       const applied = await options.persistence.transitionConversationTaskTerminal(entry.terminal);
       if (!isCurrent(entry)) return;
       if (applied) {
-        pageCycleHadError || (pageCycleHadError = entry.terminal.state === "error");
+        pageCycleHadError ||= entry.terminal.state === "error";
         try {
           options.onTerminalPersisted?.(entry.terminal);
         } catch (error) {
@@ -35320,7 +36147,7 @@ function createConversationTaskMonitor(options) {
   return { reconcile, stop };
 }
 
-// src/core/editor/summaries.ts
+// vendor/axhub-commentary/src/core/editor/summaries.ts
 var ANNOTATION_PROTO_DEV_KEY = "__AXHUB_PROTO_DEV__";
 var ANNOTATION_TEXT_MAX_LENGTH = 280;
 function normalizeNote(value) {
@@ -35840,7 +36667,11 @@ ${lines.join("\n")}
       cssText: collectStyleCss()
     };
   }
+  function hydrateStoredSpatialTargets() {
+    for (const meta of state2.editMetaByKey.values()) hydrateSpatialTarget(meta);
+  }
   function collectNoteOnlyMetas(summarizedKeys) {
+    hydrateStoredSpatialTargets();
     return Array.from(state2.editMetaByKey.values()).filter((meta) => !isCompletedCurrentPageComment(meta.elementKey)).map((meta) => ({
       elementKey: String(meta.elementKey),
       label: meta.label,
@@ -35850,12 +36681,14 @@ ${lines.join("\n")}
       actions: buildMetaActionLines(meta),
       imageAssetPaths: collectPromptImageAssetPaths(meta.images),
       targetScreenshotAssetPath: collectPromptTargetScreenshotAssetPath(meta.images),
-      dirtySince: Number(meta.dirtySince ?? 0)
+      dirtySince: Number(meta.dirtySince ?? 0),
+      spatialTarget: meta.spatialTarget ?? null
     })).filter(
       (meta) => !summarizedKeys.has(meta.elementKey) && (Boolean(meta.note) || (meta.skillIds?.length ?? 0) > 0 || meta.actions.length > 0 || meta.imageAssetPaths.length > 0 || Boolean(meta.targetScreenshotAssetPath))
     ).sort((a, b) => b.dirtySince - a.dirtySince || a.label.localeCompare(b.label));
   }
   function collectSaveRunCommentOnlyMetas(summarizedKeys) {
+    hydrateStoredSpatialTargets();
     return Array.from(state2.editMetaByKey.values()).filter((meta) => !isCompletedCurrentPageComment(meta.elementKey)).map((meta) => ({
       elementKey: String(meta.elementKey),
       label: meta.label,
@@ -35866,7 +36699,8 @@ ${lines.join("\n")}
       imageCount: Array.isArray(meta.images) ? meta.images.filter((image) => image.source !== "target-screenshot").length : 0,
       imageAssetPaths: collectPromptImageAssetPaths(meta.images),
       targetScreenshotAssetPath: collectPromptTargetScreenshotAssetPath(meta.images),
-      dirtySince: Number(meta.dirtySince ?? 0)
+      dirtySince: Number(meta.dirtySince ?? 0),
+      spatialTarget: meta.spatialTarget ?? null
     })).filter(
       (meta) => !summarizedKeys.has(meta.elementKey) && (Boolean(meta.note) || (meta.skillIds?.length ?? 0) > 0 || meta.imageCount > 0 || Boolean(meta.targetScreenshotAssetPath) || meta.actions.length > 0)
     ).sort((a, b) => b.dirtySince - a.dirtySince || a.label.localeCompare(b.label));
@@ -35946,6 +36780,18 @@ ${lines.join("\n")}
       "  - \u5B9A\u4F4D\u8BF4\u660E: \u5F53\u524D\u9009\u4E2D\u7684\u662F\u6807\u6CE8\u9762\u677F\uFF1B\u8BF7\u6839\u636E\u8FD9\u4E2A\u6807\u6CE8\u8282\u70B9\u7684 locator \u5B9A\u4F4D\u771F\u5B9E\u539F\u578B\u5143\u7D20\uFF0C\u4E0D\u8981\u628A\u6807\u6CE8\u9762\u677F\u672C\u8EAB\u5F53\u4F5C\u4FEE\u6539\u5BF9\u8C61\u3002"
     );
   }
+  function appendSpatialPromptLines(lines, target) {
+    const kindLabel = target.kind === "point" ? "\u70B9" : "\u533A\u57DF";
+    lines.push(`  - \u843D\u70B9\u7C7B\u578B: ${kindLabel}`);
+    lines.push(
+      `  - \u9875\u9762\u4F4D\u7F6E: \u6A2A\u5411 ${(target.x * 100).toFixed(1)}%\uFF0C\u7EB5\u5411 ${(target.y * 100).toFixed(1)}%`
+    );
+    if (target.kind === "rect") {
+      const pixels = spatialTargetPixelSize(target);
+      lines.push(`  - \u533A\u57DF\u5927\u5C0F: \u5BBD\u7EA6 ${pixels.width}px\uFF0C\u9AD8\u7EA6 ${pixels.height}px`);
+    }
+    lines.push("  - \u5B9A\u4F4D\u8BF4\u660E: \u8FD9\u662F\u653E\u7F6E\u8BF4\u660E\u3002\u8BF7\u5728\u8BE5\u4F4D\u7F6E\u65B0\u589E\u6216\u8C03\u6574\u5185\u5BB9\uFF0C\u4E0D\u8981\u628A\u6807\u6CE8\u951A\u70B9\u672C\u8EAB\u5F53\u4F5C\u4FEE\u6539\u5BF9\u8C61\u3002");
+  }
   function appendChangeItem(lines, params) {
     const annotationContext = resolveAnnotationPromptContext(params.locator);
     const snapshot = readElementSnapshot(params.locator, {
@@ -35954,7 +36800,9 @@ ${lines.join("\n")}
     });
     const selectorPath = formatSelectorPath(params.locator);
     lines.push(`- \u4FEE\u6539\u9879 ${params.index}`);
-    if (annotationContext) {
+    if (params.spatialTarget) {
+      appendSpatialPromptLines(lines, params.spatialTarget);
+    } else if (annotationContext) {
       appendAnnotationPromptContext(lines, annotationContext);
     } else {
       if (snapshot.tagName) lines.push(`  - \u5F53\u524D\u5143\u7D20\u6807\u7B7E: ${snapshot.tagName}`);
@@ -36208,7 +37056,8 @@ ${lines.join("\n")}
           pageScope: currentPageScope,
           imageAssetPaths: meta.imageAssetPaths,
           targetScreenshotAssetPath: meta.targetScreenshotAssetPath,
-          note: meta.note
+          note: meta.note,
+          spatialTarget: meta.spatialTarget
         });
       }
       itemIndex += 1;
@@ -36292,6 +37141,7 @@ ${lines.join("\n")}
   function buildSaveRunPromptFromParts(params) {
     const { summaries, commentOnlyMetas, moveSummaries } = params;
     const mode = params.mode ?? "initial";
+    const overallInstruction = String(params.overallInstruction ?? "").trim();
     if (summaries.length === 0 && commentOnlyMetas.length === 0 && moveSummaries.length === 0)
       return "";
     const currentFilePath = resolveCurrentFilePath();
@@ -36299,12 +37149,21 @@ ${lines.join("\n")}
     const lines = [];
     if (mode === "append") {
       lines.push("\u7EE7\u7EED\u4FEE\u6539\u3002\u4E0D\u8981\u63D0\u95EE\uFF0C\u76F4\u63A5\u6267\u884C\u3002");
+    } else if (mode === "batch") {
+      lines.push("\u8BF7\u628A\u9009\u5B9A\u6807\u6CE8\u548C\u6574\u4F53\u6307\u4EE4\u5408\u6210\u4E00\u4E2A\u610F\u56FE\u540E\uFF0C\u76F4\u63A5\u4FEE\u6539\u5F53\u524D\u9875\u9762\u3002\u4E0D\u8981\u63D0\u95EE\u3002");
+      lines.push("\u6574\u4F53\u6307\u4EE4\u7528\u6765\u8BF4\u660E\u8FD9\u51E0\u6761\u5982\u4F55\u914D\u5408\u3002");
+      lines.push(overallInstruction ? "\u8BF7\u6309\u6574\u4F53\u6307\u4EE4\u7EDF\u7B79\u8FD9\u4E9B\u6807\u6CE8\u3002" : "\u6574\u4F53\u6307\u4EE4\u4E3A\u7A7A\u65F6\uFF0C\u6309\u5404\u6761\u539F\u6587\u6267\u884C\uFF0C\u5E76\u4FDD\u6301\u5B83\u4EEC\u5728\u540C\u4E00\u9875\u9762\u4E0A\u4E00\u81F4\u3002");
+      lines.push("");
+      lines.push("\u6574\u4F53\u6307\u4EE4:");
+      lines.push(overallInstruction || "\uFF08\u65E0\uFF09");
     } else {
       lines.push(
         "\u8BF7\u76F4\u63A5\u6267\u884C\u4EE5\u4E0B\u4EE3\u7801\u4FEE\u6539\u3002\u8981\u6C42\uFF1A\u5C3D\u5FEB\u5904\u7406\uFF0C\u7B80\u6D01\u56DE\u590D\uFF08\u53EA\u5217\u6539\u4E86\u4EC0\u4E48\u6587\u4EF6\u548C\u7ED3\u679C\uFF09\uFF0C\u4E0D\u8981\u548C\u7528\u6237\u4EA4\u4E92\u63D0\u95EE\uFF0C\u4E0D\u4F7F\u7528\u975E\u5FC5\u8981\u7684\u6280\u80FD\u548C MCP\u3002\u5B8C\u6210\u540E\u56DE\u590D\u5B8C\u6210\u5373\u53EF\uFF0C\u963B\u585E\u65F6\u7B80\u77ED\u8BF4\u660E\u3002"
       );
     }
-    lines.push("\u6536\u5230\u6D88\u606F\u540E\uFF0C\u6309\u4EE5\u4E0B\u683C\u5F0F\u7ACB\u5373\u56DE\u590D\uFF1A\u6211\u5F00\u59CB\u4FEE\u6539 xxx \u8282\u70B9");
+    if (mode !== "batch") {
+      lines.push("\u6536\u5230\u6D88\u606F\u540E\uFF0C\u6309\u4EE5\u4E0B\u683C\u5F0F\u7ACB\u5373\u56DE\u590D\uFF1A\u6211\u5F00\u59CB\u4FEE\u6539 xxx \u8282\u70B9");
+    }
     lines.push("");
     appendPromptContextSection(lines, {
       includePageUrl: true,
@@ -36334,7 +37193,8 @@ ${lines.join("\n")}
         imageAssetPaths,
         targetScreenshotAssetPath,
         actions,
-        note
+        note,
+        spatialTarget: meta?.spatialTarget
       });
       itemIndex += 1;
     }
@@ -36355,7 +37215,8 @@ ${lines.join("\n")}
           imageAssetPaths: meta.imageAssetPaths,
           targetScreenshotAssetPath: meta.targetScreenshotAssetPath,
           actions,
-          note: meta.note
+          note: meta.note,
+          spatialTarget: meta.spatialTarget
         });
       }
       itemIndex += 1;
@@ -36406,6 +37267,27 @@ ${lines.join("\n")}
     );
     return buildSaveRunPromptFromParts({
       mode: "append",
+      summaries,
+      commentOnlyMetas,
+      moveSummaries
+    });
+  }
+  function buildSelectedAnnotationsPrompt(elementKeys, overallInstruction) {
+    const selectedKeys = new Set(
+      elementKeys.map((key) => String(key ?? "").trim()).filter(Boolean)
+    );
+    if (selectedKeys.size === 0) return "";
+    const undoStack = getActiveTransactions();
+    const summaries = aggregateTransactionsByElement(undoStack).filter(
+      (summary) => selectedKeys.has(String(summary.elementKey))
+    );
+    const commentOnlyMetas = collectSaveRunCommentOnlyMetas(
+      new Set(summaries.map((summary) => String(summary.elementKey)))
+    ).filter((meta) => selectedKeys.has(meta.elementKey));
+    const moveSummaries = collectMoveSummariesWithKeys(undoStack).filter((summary) => selectedKeys.has(summary.elementKey)).map(({ elementKey: _elementKey, ...summary }) => summary);
+    return buildSaveRunPromptFromParts({
+      mode: "batch",
+      overallInstruction,
       summaries,
       commentOnlyMetas,
       moveSummaries
@@ -36517,6 +37399,7 @@ ${lines.join("\n")}
     buildAppendSaveRunPrompt,
     buildSaveRunPromptForElement,
     buildSaveRunPromptForElementKey,
+    buildSelectedAnnotationsPrompt,
     buildAppendSaveRunPromptForElement,
     buildCopyPrompt,
     getCopyPromptContext,
@@ -36527,7 +37410,7 @@ ${lines.join("\n")}
   };
 }
 
-// src/voice/page-tools.ts
+// vendor/axhub-commentary/src/voice/page-tools.ts
 var MAX_TEXT_LENGTH2 = 120;
 var DEFAULT_SEARCH_LIMIT = 20;
 var DEFAULT_STRUCTURE_LIMIT = 30;
@@ -36753,7 +37636,7 @@ function createCommentaryVoicePageTools(options = {}) {
   };
 }
 
-// src/core/editor/index.ts
+// vendor/axhub-commentary/src/core/editor/index.ts
 var VOICE_HOVER_STABILITY_MS = 250;
 var VOICE_TARGET_UNAVAILABLE_ERROR = "\u76EE\u6807\u5F53\u524D\u4E0D\u53EF\u4EA4\u4E92\uFF0C\u8BF7\u91CD\u65B0\u67E5\u627E";
 function createCommentary(options = {}) {
@@ -37034,6 +37917,7 @@ function createCommentary(options = {}) {
       pageZoomEnabled: false,
       copySkillInstallPromptDisabled: true,
       selectionModeActive: resolvedOptions.ui.initialSelectionModeActive,
+      pickMode: resolvedOptions.ui.initialSelectionModeActive ? "element" : "off",
       fullExitAvailable: false,
       annotationEnabled: false,
       annotationEnableAvailable: false,
@@ -37845,6 +38729,82 @@ function createCommentary(options = {}) {
     notifyStatusChange();
     return result;
   }
+  function listPageAnnotations() {
+    for (const meta of state2.editMetaByKey.values()) hydrateSpatialTarget(meta);
+    return Array.from(state2.editMetaByKey.values()).filter((meta) => {
+      const hasNote = Boolean(String(meta.note ?? "").trim());
+      const hasImages = meta.images.length > 0;
+      const hasExternal = (meta.externalComments?.length ?? 0) > 0;
+      return hasNote || hasImages || hasExternal;
+    }).sort((left, right) => Number(left.dirtySince ?? 0) - Number(right.dirtySince ?? 0)).map((meta) => {
+      const task = state2.externalEditingTaskByElementKey.get(meta.elementKey) ?? state2.agentTaskByElementKey.get(meta.elementKey) ?? null;
+      const persisted = persistence?.getCommentTaskState?.(meta.elementKey) ?? null;
+      const taskState = task && !task.dismissed ? task.status === "pending" || task.status === "created" ? "editing" : task.status === "completed" || task.status === "error" ? task.status : "idle" : persisted === "editing" || persisted === "completed" || persisted === "error" ? persisted : "idle";
+      return {
+        elementKey: String(meta.elementKey),
+        commentId: meta.commentId,
+        kind: meta.spatialTarget?.kind === "point" || meta.spatialTarget?.kind === "rect" ? meta.spatialTarget.kind : "element",
+        label: meta.label,
+        note: String(meta.note ?? "").trim(),
+        taskState
+      };
+    });
+  }
+  function focusPageAnnotation(elementKey) {
+    const normalizedKey = String(elementKey ?? "").trim();
+    const meta = normalizedKey ? state2.editMetaByKey.get(normalizedKey) ?? null : null;
+    if (!meta) return false;
+    state2.spatialHighlightElementKey = normalizedKey;
+    let element = null;
+    if (meta.spatialTarget) {
+      const anchorId = spatialAnchorIdFromElementKey(normalizedKey);
+      element = anchorId ? ensureSpatialAnchor(anchorId, meta.spatialTarget) : null;
+    } else {
+      try {
+        element = locateElement(meta.locator);
+      } catch {
+        element = null;
+      }
+    }
+    if (!element?.isConnected || !interaction) return false;
+    if (element instanceof HTMLElement) {
+      element.scrollIntoView({ block: "center", inline: "center" });
+    }
+    const rect = element.getBoundingClientRect();
+    state2.eventController?.setMode("selecting");
+    void interaction.handleSelect(element, DEFAULT_MODIFIERS, {
+      clientX: rect.left + rect.width / 2,
+      clientY: rect.top + rect.height / 2
+    });
+    interaction.enterCommentInput("bubble-card");
+    changes.renderChangeMarkers();
+    return true;
+  }
+  function deletePageAnnotation(elementKey) {
+    const normalizedKey = String(elementKey ?? "").trim();
+    const meta = normalizedKey ? state2.editMetaByKey.get(normalizedKey) ?? null : null;
+    if (!meta) return false;
+    if (isSpatialElementKey(normalizedKey) || meta.spatialTarget) {
+      persistence?.clearCommentRecord?.(normalizedKey);
+      state2.editMetaByKey.delete(normalizedKey);
+      state2.pendingMarkerAnchors.delete(normalizedKey);
+      state2.processedEditTimestampsByKey.delete(normalizedKey);
+      removeSpatialAnchorByElementKey(normalizedKey);
+      if (state2.spatialHighlightElementKey === normalizedKey) {
+        state2.spatialHighlightElementKey = null;
+      }
+      const selectedId = readSpatialAnchorId(state2.selectedElement);
+      if (selectedId && spatialElementKey(selectedId) === normalizedKey) {
+        interaction?.clearSelection();
+      }
+      persistence?.scheduleWrite();
+      changes.renderChangeMarkers();
+      notifyStatusChange();
+      return true;
+    }
+    void clearElementEdits(normalizedKey);
+    return true;
+  }
   function destroy() {
     if (destroyed) return;
     destroyed = true;
@@ -37902,7 +38862,11 @@ function createCommentary(options = {}) {
     runHostToolbarAction,
     setNodeEditingState,
     getCopyPromptText: () => summaries.buildCopyPrompt(),
-    getElementPromptText: (elementKey) => summaries.buildSaveRunPromptForElementKey(elementKey)
+    getElementPromptText: (elementKey) => summaries.buildSaveRunPromptForElementKey(elementKey),
+    listPageAnnotations,
+    focusPageAnnotation,
+    deletePageAnnotation,
+    buildSelectedAnnotationsPrompt: (elementKeys, overallInstruction) => summaries.buildSelectedAnnotationsPrompt(elementKeys, overallInstruction)
   };
 }
 function createWebEditorV2(options = {}) {

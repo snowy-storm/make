@@ -87,7 +87,7 @@ export function useSelectionModeGuards(params: {
   );
 
   const handleSelectionModeActiveChange = React.useCallback(
-    (active: boolean) => {
+    (active: boolean, options?: { keepChangeMarkers?: boolean }) => {
       const nextActive = Boolean(active);
       if (selectionModeActiveRef.current === nextActive) {
         syncSelectionModeAvailability();
@@ -108,7 +108,7 @@ export function useSelectionModeGuards(params: {
           );
           propertyPanelOptions?.onSelectionChromeVisibleChange?.(true);
         }
-      } else {
+      } else if (!options?.keepChangeMarkers) {
         markerVisibilityBeforeMinimizeRef.current =
           propertyPanelOptions?.getChangeMarkersVisible?.() ?? true;
         propertyPanelOptions?.onChangeMarkersVisible?.(false, { persist: false });

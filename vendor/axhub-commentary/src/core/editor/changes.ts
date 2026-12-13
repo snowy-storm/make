@@ -38,6 +38,17 @@ import {
   findAnnotationMarkerByNodeId,
   resolveAnnotationElementIdentity,
 } from './annotation-target';
+import {
+  createSpatialLocator,
+  ensureSpatialAnchor,
+  readSpatialAnchorId,
+  readSpatialAnchorKind,
+  removeSpatialAnchorByElementKey,
+  spatialAnchorIdFromElementKey,
+  spatialElementKey,
+  spatialTargetViewportRect,
+  hydrateSpatialTarget,
+} from './spatial-target';
 
 type ChangeMarkerTaskState = PrototypeEditCommentStatus;
 
@@ -83,6 +94,25 @@ export function createChangesService(options: {
     locator: ElementLocator;
     label: string;
   } {
+    const spatialAnchorId = readSpatialAnchorId(element);
+    if (spatialAnchorId) {
+      const elementKey = spatialElementKey(spatialAnchorId) as WebEditorElementKey;
+      const existing = state.editMetaByKey.get(elementKey);
+      if (existing) {
+        return {
+          elementKey,
+          locator: existing.locator,
+          label: existing.label,
+        };
+      }
+      const kind = readSpatialAnchorKind(element);
+      return {
+        elementKey,
+        locator: createSpatialLocator(spatialAnchorId),
+        label: kind === 'rect' ? '选框' : '选点',
+      };
+    }
+
     const annotationIdentity = resolveAnnotationElementIdentity(element);
     if (annotationIdentity) {
       return {
@@ -383,15 +413,15 @@ export function createChangesService(options: {
       return null;
     }
     const { elementKey, locator, label } = resolveEditableElementIdentity(element);
-    return (
-      state.editMetaByKey.get(elementKey) ??
-      findExistingMetaForLiveElement(element, elementKey, locator, label) ??
-      getOrCreateEditMeta(
+    const meta = state.editMetaByKey.get(elementKey)
+      ?? findExistingMetaForLiveElement(element, elementKey, locator, label)
+      ?? getOrCreateEditMeta(
         elementKey,
         locator,
         label,
-      )
-    );
+      );
+    hydrateSpatialTarget(meta);
+    return meta;
   }
 
   function getCommenterDisplayMeta(element: Element | null): {
@@ -582,10 +612,41 @@ export function createChangesService(options: {
     // it's needed by filterTransactionsAfterProcessed to avoid
     // re-caching already-handled transactions from the undo stack.
     state.editMetaByKey.delete(elementKey);
+    removeSpatialAnchorByElementKey(String(elementKey));
+  }
+
+  function layoutSpatialAnchors(): void {
+    for (const meta of state.editMetaByKey.values()) {
+      if (!meta.spatialTarget) continue;
+      const anchorId = spatialAnchorIdFromElementKey(meta.elementKey);
+      if (!anchorId) continue;
+      ensureSpatialAnchor(anchorId, meta.spatialTarget);
+    }
+  }
+
+  function discardEmptySpatialTarget(element: Element | null): void {
+    const anchorId = readSpatialAnchorId(element);
+    if (!anchorId) return;
+    const elementKey = spatialElementKey(anchorId) as WebEditorElementKey;
+    const meta = state.editMetaByKey.get(elementKey);
+    const hasContent = Boolean(
+      normalizeNote(meta?.note ?? '').trim()
+      || (meta?.images.length ?? 0) > 0
+      || (meta?.changeKinds.length ?? 0) > 0
+      || (meta?.skillIds?.length ?? 0) > 0
+      || (meta?.externalComments?.length ?? 0) > 0,
+    );
+    if (hasContent) return;
+    state.editMetaByKey.delete(elementKey);
+    state.pendingMarkerAnchors.delete(elementKey);
+    removeSpatialAnchorByElementKey(elementKey);
+    renderChangeMarkers();
+    options.scheduleCacheWrite();
   }
 
   function renderChangeMarkers(): void {
     const layer = state.markerLayer;
+    layoutSpatialAnchors();
     if (!layer) return;
 
     if (!state.changeMarkersVisible || state.promptCardVisible) {
@@ -626,18 +687,20 @@ export function createChangesService(options: {
       return anchor ? [{ meta, anchor }] : [];
     });
 
-    const nodes = resolvedMetas.map(({ meta, anchor }, index) => {
+    const nodes = resolvedMetas.flatMap(({ meta, anchor }, index) => {
       const position = getViewportMarkerPosition(anchor);
       const annotationNodeId = extractAnnotationPanelNodeId(meta.locator);
       const detailLines = buildMarkerDetailLines(meta);
       const markerText = String(index + 1);
       const taskState = resolveChangeMarkerTaskState(meta.elementKey);
       const taskLocked = taskState === 'editing';
+      const highlighted = state.spatialHighlightElementKey === meta.elementKey;
       const marker = document.createElement('div');
       marker.className = [
         'we-change-marker',
         annotationNodeId ? 'we-change-marker--annotation-note' : '',
         taskState ? `we-change-marker--task-${taskState}` : '',
+        highlighted ? 'we-change-marker--active' : '',
       ].filter(Boolean).join(' ');
       marker.style.left = `${position.left}px`;
       marker.style.top = `${position.top}px`;
@@ -696,6 +759,13 @@ export function createChangesService(options: {
       }
 
       const selectMarkedElement = () => {
+        if (meta.spatialTarget) {
+          const anchorId = spatialAnchorIdFromElementKey(meta.elementKey);
+          const spatialElement = anchorId ? ensureSpatialAnchor(anchorId, meta.spatialTarget) : null;
+          if (!spatialElement?.isConnected) return;
+          options.onSelectMarkedElement?.(spatialElement, anchor);
+          return;
+        }
         const element = locateMarkerRenderableElement(meta.locator);
         if (!element || !element.isConnected) return;
         options.onSelectMarkedElement?.(element, anchor);
@@ -717,7 +787,25 @@ export function createChangesService(options: {
 
       tooltip.append(label, details);
       marker.append(markerBody, ...(taskStatus ? [taskStatus] : []), tooltip);
-      return marker;
+      const pieces: HTMLElement[] = [];
+      if (meta.spatialTarget?.kind === 'rect') {
+        const viewport = spatialTargetViewportRect(meta.spatialTarget);
+        const rect = document.createElement('div');
+        rect.className = highlighted ? 'we-spatial-rect we-spatial-rect--active' : 'we-spatial-rect';
+        rect.style.left = `${viewport.left}px`;
+        rect.style.top = `${viewport.top}px`;
+        rect.style.width = `${viewport.width}px`;
+        rect.style.height = `${viewport.height}px`;
+        rect.addEventListener('click', (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          if (taskLocked) return;
+          selectMarkedElement();
+        });
+        pieces.push(rect);
+      }
+      pieces.push(marker);
+      return pieces;
     });
 
     layer.hidden = nodes.length === 0;
@@ -1285,6 +1373,7 @@ export function createChangesService(options: {
     markElementEditsHandled,
     markElementEditsHandledByKey,
     clearElementEditMeta,
+    discardEmptySpatialTarget,
     clearAllEditMeta,
     getSelectedElementNote,
     setChangeMarkersVisible,

@@ -11,6 +11,7 @@ import type {
     CommentaryHostToolbarAction,
     CommentaryHostToolbarState,
     CommentaryModifiedElementSummary,
+    PageAnnotationSummary,
     CommentaryPageElementActivationResult,
     CommentaryPageElementSearchQuery,
     CommentaryPageElementSearchResult,
@@ -44,6 +45,7 @@ import { buildInternalPrototypeCommentPageScope } from '../../../common/prototyp
 
 type PrototypeEditorBridgeStateMessage = BasePrototypeEditorBridgeStateMessage & {
     modifiedElements?: CommentaryModifiedElementSummary[];
+    pageAnnotations?: PageAnnotationSummary[];
 };
 
 type VoiceBridgeRpc = (
@@ -625,6 +627,19 @@ export function usePrototypeEditorBridgeActions({
         })
     ), [postPrototypeEditorBridgeMessage]);
 
+    const postPrototypePageAnnotationCommand = useCallback((
+        iframe: HTMLIFrameElement,
+        command: {
+            operation: 'list' | 'focus' | 'delete' | 'prompt';
+            elementKey?: string;
+            elementKeys?: string[];
+            overallInstruction?: string;
+        },
+    ) => postPrototypeEditorBridgeMessage(iframe, {
+        type: 'AXHUB_PROTOTYPE_EDITOR_PAGE_ANNOTATIONS',
+        ...command,
+    }), [postPrototypeEditorBridgeMessage]);
+
     const postPrototypeEditorHostToolbarAction = useCallback((
         iframe: HTMLIFrameElement,
         action: CommentaryHostToolbarAction,
@@ -1042,6 +1057,7 @@ export function usePrototypeEditorBridgeActions({
         exitPrototypeEditorPanelOnly,
         postPrototypeEditorDisable,
         postPrototypeEditorHostToolbarAction,
+        postPrototypePageAnnotationCommand,
         postPrototypeEditorSaveAction,
         postPrototypeEditorPrepareSave,
         postPrototypeEditorPreflightSave,

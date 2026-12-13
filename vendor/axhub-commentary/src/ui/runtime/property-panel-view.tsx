@@ -1,4 +1,5 @@
 import React from 'react';
+import type { CommentaryPickMode } from '../../web-editor-types';
 import { isMobileDevice } from '../../utils/mobile-detect';
 import {
   CheckCircleFilled,
@@ -2181,27 +2182,34 @@ export const PropertyPanelView = React.forwardRef<PropertyPanelHandle, PropertyP
       }
     }, [directoryPickerRecentWorkspaces, directoryPickerState?.path, options]);
     const aiExecutionWorkspaceDisplayName = getPathDisplayName(aiExecutionWorkspacePath);
-    const toggleSelectionMode = React.useCallback(() => {
-      const nextSelectionModeActive = !selectionModeActive;
-      if (!nextSelectionModeActive) {
-        onDismissSelection?.();
-        onTargetChange(null);
+    const [pickMode, setPickMode] = React.useState<CommentaryPickMode>(
+      selectionModeActive ? 'element' : 'off',
+    );
+    const applyPickMode = React.useCallback((mode: CommentaryPickMode) => {
+      setPickMode(mode);
+      options.onPickModeChange?.(mode);
+      if (mode === 'element') {
         onSelectionInteractionLockChange(false);
         onHoverSelectionSuppressedChange(false);
+        onSelectionModeActiveChange(true);
+        return;
       }
-      if (nextSelectionModeActive) {
-        onSelectionInteractionLockChange(false);
-        onHoverSelectionSuppressedChange(false);
-      }
-      onSelectionModeActiveChange(nextSelectionModeActive);
+      onDismissSelection?.();
+      onTargetChange(null);
+      onSelectionInteractionLockChange(false);
+      onHoverSelectionSuppressedChange(false);
+      onSelectionModeActiveChange(false, { keepChangeMarkers: mode !== 'off' });
     }, [
       onDismissSelection,
       onHoverSelectionSuppressedChange,
       onSelectionInteractionLockChange,
       onSelectionModeActiveChange,
       onTargetChange,
-      selectionModeActive,
+      options,
     ]);
+    const toggleSelectionMode = React.useCallback(() => {
+      applyPickMode(pickMode === 'element' ? 'off' : 'element');
+    }, [applyPickMode, pickMode]);
     type SettingsItem = {
       key: string;
       label?: React.ReactNode;
@@ -2651,7 +2659,8 @@ export const PropertyPanelView = React.forwardRef<PropertyPanelHandle, PropertyP
         captureTargetScreenshot: uiSettings.captureTargetScreenshot,
         pageZoomEnabled: uiSettings.pageZoomEnabled,
         copySkillInstallPromptDisabled: actionBusy,
-        selectionModeActive: selectionModeAvailable && selectionModeActive,
+        selectionModeActive: selectionModeAvailable && pickMode === 'element',
+        pickMode,
         fullExitAvailable: Boolean(options.onRequestFullExit),
         annotationEnabled,
         annotationEnableAvailable,
@@ -2693,6 +2702,7 @@ export const PropertyPanelView = React.forwardRef<PropertyPanelHandle, PropertyP
       options.aiExecutionRunConcurrency,
       propertyPanelOpen,
       showPropertyPanelToolbarButton,
+      pickMode,
       selectionModeActive,
       toolbarMode,
       uiSettings.disablePageAnimations,
@@ -2818,18 +2828,16 @@ export const PropertyPanelView = React.forwardRef<PropertyPanelHandle, PropertyP
             return true;
           case 'toggle-selection-mode': {
             if (!selectionModeAvailable) return false;
-            const nextSelectionModeActive = action.active ?? !selectionModeActive;
-            if (!nextSelectionModeActive) {
-              onDismissSelection?.();
-              onTargetChange(null);
-              onSelectionInteractionLockChange(false);
-              onHoverSelectionSuppressedChange(false);
+            const nextSelectionModeActive = action.active ?? pickMode !== 'element';
+            applyPickMode(nextSelectionModeActive ? 'element' : 'off');
+            return true;
+          }
+          case 'set-pick-mode': {
+            if (!selectionModeAvailable) return false;
+            if (action.mode !== 'off' && action.mode !== 'element' && action.mode !== 'point' && action.mode !== 'rect') {
+              return false;
             }
-            if (nextSelectionModeActive) {
-              onSelectionInteractionLockChange(false);
-              onHoverSelectionSuppressedChange(false);
-            }
-            onSelectionModeActiveChange(nextSelectionModeActive);
+            applyPickMode(action.mode);
             return true;
           }
           case 'enable-annotation':
@@ -2877,6 +2885,8 @@ export const PropertyPanelView = React.forwardRef<PropertyPanelHandle, PropertyP
         propertyPanelOpen,
         runAction,
         selectionModeAvailable,
+        applyPickMode,
+        pickMode,
         selectionModeActive,
         uiSettings,
         wakeAgentForAction,

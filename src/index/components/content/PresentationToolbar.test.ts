@@ -772,6 +772,12 @@ describe('PresentationToolbar Agent host controls source', () => {
       source.indexOf('const activeQuickEditToolbarButtons = ('),
     );
 
+    expect(hostControlsSource).toContain("'host-pick-point'");
+    expect(hostControlsSource).toContain("'选点'");
+    expect(hostControlsSource).toContain("{ type: 'set-pick-mode', mode: hostToolbarState.pickMode === 'point' ? 'off' : 'point' }");
+    expect(hostControlsSource).toContain("'host-pick-rect'");
+    expect(hostControlsSource).toContain("'选框'");
+    expect(hostControlsSource).toContain("{ type: 'set-pick-mode', mode: hostToolbarState.pickMode === 'rect' ? 'off' : 'rect' }");
     expect(hostControlsSource).toContain("'host-selection-mode'");
     expect(hostControlsSource).toContain('选择元素');
     expect(hostControlsSource).toContain("{ type: 'toggle-selection-mode', active: !hostToolbarState.selectionModeActive }");

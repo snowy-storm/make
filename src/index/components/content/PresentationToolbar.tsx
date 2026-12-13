@@ -323,6 +323,8 @@ interface PresentationToolbarProps {
     quickEditRuntimeStatus?: QuickEditRuntimeStatus;
     exportAvailability?: ExportAvailability;
     hostToolbarState?: CommentaryHostToolbarState | null;
+    pageAnnotationPanelOpen?: boolean;
+    onTogglePageAnnotationPanel?: () => void;
     prototypeDecisionDataAvailable?: boolean;
     handleRunHostToolbarAction?: (action: CommentaryHostToolbarAction) => void | Promise<boolean>;
     handleRunQuickEditSaveAction?: (action: QuickEditSaveAction) => void | Promise<boolean>;
@@ -423,6 +425,8 @@ export default function PresentationToolbar({
     quickEditRuntimeStatus = 'idle',
     exportAvailability,
     hostToolbarState = null,
+    pageAnnotationPanelOpen = false,
+    onTogglePageAnnotationPanel,
     prototypeDecisionDataAvailable = false,
     handleRunHostToolbarAction,
     handleRunQuickEditSaveAction,
@@ -1045,6 +1049,26 @@ export default function PresentationToolbar({
     const hostToolToolbarControls = hostToolbarState?.visible ? (
         <>
             {renderHostToolbarActionButton(
+                'host-pick-point',
+                '选点',
+                <MapPin />,
+                { type: 'set-pick-mode', mode: hostToolbarState.pickMode === 'point' ? 'off' : 'point' },
+                {
+                    active: hostToolbarState.pickMode === 'point',
+                    tooltip: '在页面上点一个位置并标注',
+                },
+            )}
+            {renderHostToolbarActionButton(
+                'host-pick-rect',
+                '选框',
+                <Square />,
+                { type: 'set-pick-mode', mode: hostToolbarState.pickMode === 'rect' ? 'off' : 'rect' },
+                {
+                    active: hostToolbarState.pickMode === 'rect',
+                    tooltip: '框选一个区域并标注',
+                },
+            )}
+            {renderHostToolbarActionButton(
                 'host-selection-mode',
                 prototypeAnnotationSessionActive ? '标注元素' : '选择元素',
                 <ScanSearch />,
@@ -1056,6 +1080,23 @@ export default function PresentationToolbar({
                     tooltip: selectionModeTooltip,
                 },
             )}
+            {onTogglePageAnnotationPanel ? (
+                <Button
+                    key="host-page-annotations"
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    className={cn(
+                        toolbarTextButtonClass,
+                        pageAnnotationPanelOpen && 'bg-secondary text-secondary-foreground',
+                    )}
+                    aria-label="本页标注"
+                    aria-pressed={pageAnnotationPanelOpen}
+                    onClick={onTogglePageAnnotationPanel}
+                >
+                    <ListChecks /> 本页标注
+                </Button>
+            ) : null}
             {prototypeAnnotationSessionActive ? (
                 <Button
                     key="host-document-management"

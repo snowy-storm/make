@@ -180,6 +180,7 @@ export function createInteractionService(options: {
   }
 
   function handleDeselect(): void {
+    options.changes.discardEmptySpatialTarget(state.selectedElement);
     closeAnnotationBridgeSelection(null);
 
     if (!state.selectedElement && state.activeTextComment) {

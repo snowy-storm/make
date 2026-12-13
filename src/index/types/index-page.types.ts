@@ -38,6 +38,7 @@ import type {
 import type {
     CommentaryHostToolbarAction,
     CommentaryHostToolbarState,
+    PageAnnotationSummary,
 } from '../../common/web-editor-types';
 import type { LocalExportCapabilities, ProjectListItem, ProjectRuntimeStatus, ResourceWriteCapabilities } from '../services/projectResources';
 import type { ExcalidrawPropertyPanelMode, ExcalidrawPropertyPanelPosition } from '../utils/excalidrawUiMode';
@@ -344,6 +345,9 @@ export interface PresentationAreaState {
     exportAvailability?: ExportAvailability;
     editorMode?: 'none' | 'quickEdit';
     hostToolbarState?: CommentaryHostToolbarState | null;
+    pageAnnotations?: PageAnnotationSummary[];
+    pageAnnotationPanelOpen?: boolean;
+    pageAnnotationExecuting?: boolean;
     prototypeDecisionDataAvailable?: boolean;
     allowLAN: boolean;
     projectAccessDeniedReason?: string;
@@ -458,6 +462,10 @@ export interface PresentationAreaActions {
     handleReviewLanSubmitEnabledChange?: (enabled: boolean) => void | Promise<void>;
     handleReviewAxhubSubmitEnabledChange?: (enabled: boolean) => void | Promise<void>;
     handleRunHostToolbarAction?: (action: CommentaryHostToolbarAction) => void | Promise<boolean>;
+    handleTogglePageAnnotationPanel?: () => void;
+    handleFocusPageAnnotation?: (elementKey: string) => void;
+    handleDeletePageAnnotation?: (elementKey: string) => void;
+    handleExecutePageAnnotations?: (elementKeys: string[], overallInstruction: string) => void | Promise<unknown>;
     handleRunPrototypePanePromptAction?: (
         pane: PreviewPane,
         action: PrototypePanePromptAction,

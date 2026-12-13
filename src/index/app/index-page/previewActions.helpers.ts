@@ -2,6 +2,7 @@ import type {
     ElementLocator,
     CommentaryEditedSnapshot,
     CommentaryDebugState,
+    CommentaryExternalEditingTargetRef,
     CommentaryHostToolbarAction,
     CommentaryHostToolbarState,
     CommentaryModifiedElementSummary,
@@ -324,6 +325,10 @@ export type HostToolbarEditorsApi = {
     runHostToolbarAction?: (action: CommentaryHostToolbarAction) => Promise<boolean>;
     getCopyPromptText?: () => string;
     getElementPromptText?: (elementKey: string) => string;
+    listPageAnnotations?: () => import('@axhub/commentary').PageAnnotationSummary[];
+    focusPageAnnotation?: (elementKey: string) => boolean;
+    deletePageAnnotation?: (elementKey: string) => boolean;
+    buildSelectedAnnotationsPrompt?: (elementKeys: readonly string[], overallInstruction?: string) => string;
     getEditedSnapshot?: () => CommentaryEditedSnapshot;
     getDebugState?: () => CommentaryDebugState | null;
     /** Safe selected-first / hovered Commentary target for the voice surface. */
@@ -621,6 +626,7 @@ export function resolveHostToolbarStateForDisplay(
             selectedAgent: nextState.selectedAgent,
             agentOptions: nextState.agentOptions,
             selectionModeActive: nextState.selectionModeActive,
+            pickMode: nextState.pickMode ?? (nextState.selectionModeActive ? 'element' as const : 'off' as const),
             fullExitAvailable: nextState.fullExitAvailable,
         };
     }
@@ -633,6 +639,7 @@ export function resolveHostToolbarStateForDisplay(
     const resolvedState = {
         ...nextState,
         darkMode: resolvedDarkMode,
+        pickMode: nextState.pickMode ?? (nextState.selectionModeActive ? 'element' as const : 'off' as const),
     };
     if (resolvedState.toolbarMode === 'host') {
         return {
@@ -822,6 +829,7 @@ export function createDefaultHostToolbarState(): CommentaryHostToolbarState {
         pageZoomEnabled: false,
         copySkillInstallPromptDisabled: false,
         selectionModeActive: true,
+        pickMode: 'element',
         fullExitAvailable: false,
         annotationEnabled: false,
         annotationEnableAvailable: false,

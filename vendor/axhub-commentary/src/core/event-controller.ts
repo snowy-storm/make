@@ -22,6 +22,7 @@ import {
   isAxhubAnnotationDirectActionEvent,
 } from '../utils/annotation-shadow-hit-test';
 import { Disposer } from '../utils/disposables';
+import { isSpatialAnchorElement } from './editor/spatial-target';
 
 // =============================================================================
 // Types
@@ -1025,6 +1026,7 @@ export function createEventController(options: EventControllerOptions): EventCon
         onStartDrag &&
         selected &&
         selected.isConnected &&
+        !isSpatialAnchorElement(selected) &&
         !(isElementInteractionLocked?.(selected) ?? false) &&
         isEventWithinElement(event, selected)
       ) {
