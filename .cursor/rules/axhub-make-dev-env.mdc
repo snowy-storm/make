@@ -12,7 +12,7 @@ alwaysApply: true
 | 环境 | 触发说法 | 启动方式 | 状态目录 | 管理端口 |
 | --- | --- | --- | --- | --- |
 | 研发 | 启动研发环境 / 研发 axhub make | Windows：桌面 `Axhub Make 研发.bat`；macOS：`scripts/start-dev-make.sh` | `~/.axhub-make-dev/.axhub/make` | `53818` |
-| 正式 | 启动正式环境 / 正式 axhub make | Windows：桌面 `Axhub Make 正式.bat`（GitHub `snowy-storm/make` 发布版 `v0.1.2`，目录 `~/.axhub/runtimes/make-v0.1.2`） | `~/.axhub/make` | `53817` |
+| 正式 | 启动正式环境 / 正式 axhub make | Windows：桌面 `Axhub Make 正式.bat`（GitHub `snowy-storm/make` 发布版 `v0.1.3`，目录 `~/.axhub/runtimes/make-v0.1.3`） | `~/.axhub/make` | `53817` |
 
 研发项目沙箱目录：`~/AI Prototype/axhub make-dev/`（勿写入正式环境项目）。
 
@@ -50,7 +50,7 @@ Windows 双击桌面 `Axhub Make 正式.bat`，或：
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-prod-make.ps1
 ```
 
-成功后浏览器打开 `http://localhost:53817`。关闭该窗口即停止正式服务。代码用 GitHub 发布版 `v0.1.2`，不要再执行 `npx @axhub/make@latest`（那是官方 0.6.x，没有这版导入池）。不得设置 `AXHUB_MAKE_HOME_DIR`，不得结束 53818 上的研发进程。
+成功后浏览器打开 `http://localhost:53817`。关闭该窗口即停止正式服务。代码用 GitHub 发布版 `v0.1.3`，不要再执行 `npx @axhub/make@latest`（那是官方 0.6.x，没有这版导入池）。不得设置 `AXHUB_MAKE_HOME_DIR`，不得结束 53818 上的研发进程。
 
 macOS：
 

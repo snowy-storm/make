@@ -1,6 +1,6 @@
 {
   "name": "@axhub/make",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "从 Axhub Make 改进而来的个人版本，用来做自己的个性化设置。",
   "private": true,
   "license": "Apache-2.0",
