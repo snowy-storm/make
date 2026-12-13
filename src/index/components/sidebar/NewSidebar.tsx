@@ -83,8 +83,6 @@ export default function NewSidebar(rawProps: NewSidebarProps) {
         projectTitle,
         activeProjectId,
         projectSetupRequired,
-        makeClientUpdateAvailable,
-        makeClientUpdateReminderVisible,
         projects,
         resourceWriteCapabilities,
         onTitleChange,
@@ -198,8 +196,6 @@ export default function NewSidebar(rawProps: NewSidebarProps) {
                 projectTitle={projectTitle}
                 activeProjectId={activeProjectId}
                 projectSetupRequired={projectSetupRequired}
-                makeClientUpdateAvailable={makeClientUpdateAvailable}
-                makeClientUpdateReminderVisible={makeClientUpdateReminderVisible}
                 projects={projects}
                 resourceWriteCapabilities={resourceWriteCapabilities}
                 onTitleChange={onTitleChange}

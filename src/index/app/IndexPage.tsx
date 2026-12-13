@@ -53,7 +53,6 @@ import {
 import { getSelectedResourceTargetPath, resolvePrototypeAnnotationTargetPath } from './index-page/previewActions.helpers';
 import { apiService } from '../services/index.api';
 import { requireProjectScope, withProjectScope } from '../services/projectScope';
-import type { MakeClientUpdateStatus } from '../services/api';
 import type { AcpProvider } from '@/common/assistant-context/types';
 import { DEFAULT_LOCAL_EXPORT_CAPABILITIES, DEFAULT_RESOURCE_WRITE_CAPABILITIES, normalizeProjectResourcesPayload } from '../services/projectResources';
 import type { PendingReturnTarget } from './hooks/useIndexPageSelectionSync';
@@ -138,12 +137,6 @@ type PrototypeRouteInfo = {
 
 const PROTOTYPE_ROUTE_PAGE_ID_RE = /^[a-z0-9-]+$/u;
 const MAKE_STATE_DIR_NOT_WRITABLE = 'MAKE_STATE_DIR_NOT_WRITABLE';
-const MAKE_CLIENT_UPDATE_REMINDER_DISMISSED_PREFIX = 'axhub.make.clientUpdateReminder.dismissed';
-
-type MakeClientUpdateReminderTarget = {
-    projectId: string;
-    targetVersion: string;
-};
 
 function normalizePrototypeRoutePageId(value: unknown): string {
     const id = typeof value === 'string' ? value.trim() : '';
@@ -232,32 +225,6 @@ function buildMakeStatePermissionPrompt(health: unknown): string {
     ].join('\n');
 }
 
-function buildMakeClientUpdateReminderDismissedKey(projectId: string, targetVersion: string): string {
-    return `${MAKE_CLIENT_UPDATE_REMINDER_DISMISSED_PREFIX}.${encodeURIComponent(projectId)}.${encodeURIComponent(targetVersion)}`;
-}
-
-function readMakeClientUpdateReminderDismissed(projectId: string, targetVersion: string): boolean {
-    if (!projectId || !targetVersion || typeof window === 'undefined') {
-        return false;
-    }
-    try {
-        return window.localStorage.getItem(buildMakeClientUpdateReminderDismissedKey(projectId, targetVersion)) === '1';
-    } catch {
-        return false;
-    }
-}
-
-function writeMakeClientUpdateReminderDismissed(projectId: string, targetVersion: string): void {
-    if (!projectId || !targetVersion || typeof window === 'undefined') {
-        return;
-    }
-    try {
-        window.localStorage.setItem(buildMakeClientUpdateReminderDismissedKey(projectId, targetVersion), '1');
-    } catch {
-        // Ignore storage failures; the update entry remains available without the one-time dismissal memory.
-    }
-}
-
 export default function IndexPage({
     isDarkMode,
     setIsDarkMode,
@@ -344,8 +311,6 @@ export default function IndexPage({
     const [showCanvasVoice, setShowCanvasVoice] = useState(false);
     const [settingsDialogInitialTab, setSettingsDialogInitialTab] = useState<SettingsDialogInitialTab>('project');
     const [settingsDialogAIContext, setSettingsDialogAIContext] = useState<SettingsDialogAIContext | null>(null);
-    const [makeClientUpdateAvailable, setMakeClientUpdateAvailable] = useState(false);
-    const [makeClientUpdateReminderVisible, setMakeClientUpdateReminderVisible] = useState(false);
     const [remoteRepositorySettingsOpen, setRemoteRepositorySettingsOpen] = useState(false);
     const [prototypeVersionPopoverOpen, setPrototypeVersionPopoverOpen] = useState(false);
     const [viewMode, setViewMode] = useState<ViewMode>('demo');
@@ -370,8 +335,6 @@ export default function IndexPage({
     const previousAssistantAutoOpenProjectScopeRef = useRef('');
     const assistantAutoOpenSuppressedProjectScopeRef = useRef('');
     const startGuideResourceUploadInputRef = useRef<HTMLInputElement | null>(null);
-    const makeClientUpdateReminderTargetRef = useRef<MakeClientUpdateReminderTarget | null>(null);
-    const makeClientUpdateReminderPendingSeenProjectIdRef = useRef('');
     const [initialResourceDeepLinkHandled, setInitialResourceDeepLinkHandled] = useState(() => !initialResourceDeepLink);
     const handleInitialResourceDeepLinkHandled = useCallback(() => {
         setInitialResourceDeepLinkHandled(true);
@@ -382,18 +345,6 @@ export default function IndexPage({
             setPrototypeStartDraftActive(false);
         }
     }, [prototypeStartDraftActive, selectedItem, sidebarTab, viewMode]);
-
-    const markMakeClientUpdateReminderSeen = useCallback(() => {
-        const activeProjectId = String(workspace.activeProjectId || '').trim();
-        const reminderTarget = makeClientUpdateReminderTargetRef.current;
-        if (reminderTarget && reminderTarget.projectId === activeProjectId) {
-            writeMakeClientUpdateReminderDismissed(reminderTarget.projectId, reminderTarget.targetVersion);
-            makeClientUpdateReminderPendingSeenProjectIdRef.current = '';
-        } else if (activeProjectId) {
-            makeClientUpdateReminderPendingSeenProjectIdRef.current = activeProjectId;
-        }
-        setMakeClientUpdateReminderVisible(false);
-    }, [workspace.activeProjectId]);
 
     const openAISettingsDialog = useCallback((aiContext?: SettingsDialogAIContext | null) => {
         setSettingsDialogOpen(false);
@@ -418,92 +369,16 @@ export default function IndexPage({
             openNetworkSettingsDialog();
             return;
         }
-        if (tab === 'update') {
-            markMakeClientUpdateReminderSeen();
-        }
         setAiSettingsDialogOpen(false);
         setNetworkSettingsDialogOpen(false);
         setSettingsDialogInitialTab(tab);
         setSettingsDialogAIContext(null);
         setSettingsDialogOpen(true);
-    }, [markMakeClientUpdateReminderSeen, openAISettingsDialog, openNetworkSettingsDialog]);
+    }, [openAISettingsDialog, openNetworkSettingsDialog]);
 
     const openRemoteRepositorySettings = useCallback(() => {
         setRemoteRepositorySettingsOpen(true);
     }, []);
-
-    const handleMakeClientUpdateAvailabilityChange = useCallback((status: MakeClientUpdateStatus | null) => {
-        const updateAvailable = status?.updateAvailable === true;
-        setMakeClientUpdateAvailable(updateAvailable);
-        const projectId = String(status?.projectId || workspace.activeProjectId || '').trim();
-        const targetVersion = String(status?.targetVersion || '').trim();
-        if (!updateAvailable || !projectId || !targetVersion) {
-            makeClientUpdateReminderTargetRef.current = null;
-            if (makeClientUpdateReminderPendingSeenProjectIdRef.current === projectId) {
-                makeClientUpdateReminderPendingSeenProjectIdRef.current = '';
-            }
-            setMakeClientUpdateReminderVisible(false);
-            return;
-        }
-        makeClientUpdateReminderTargetRef.current = { projectId, targetVersion };
-        if (makeClientUpdateReminderPendingSeenProjectIdRef.current === projectId) {
-            writeMakeClientUpdateReminderDismissed(projectId, targetVersion);
-            makeClientUpdateReminderPendingSeenProjectIdRef.current = '';
-            setMakeClientUpdateReminderVisible(false);
-            return;
-        }
-        setMakeClientUpdateReminderVisible(updateAvailable && !readMakeClientUpdateReminderDismissed(projectId, targetVersion));
-    }, [workspace.activeProjectId]);
-
-    useEffect(() => {
-        const activeProjectId = workspace.activeProjectId;
-        if (!activeProjectId || workspace.projectSetupRequired) {
-            setMakeClientUpdateAvailable(false);
-            setMakeClientUpdateReminderVisible(false);
-            makeClientUpdateReminderTargetRef.current = null;
-            makeClientUpdateReminderPendingSeenProjectIdRef.current = '';
-            return;
-        }
-
-        let cancelled = false;
-        void apiService.getMakeClientUpdateStatus(activeProjectId)
-            .then((status) => {
-                if (!cancelled) {
-                    const updateAvailable = status.updateAvailable === true;
-                    setMakeClientUpdateAvailable(updateAvailable);
-                    if (updateAvailable && status.targetVersion) {
-                        makeClientUpdateReminderTargetRef.current = { projectId: activeProjectId, targetVersion: status.targetVersion };
-                        if (makeClientUpdateReminderPendingSeenProjectIdRef.current === activeProjectId) {
-                            writeMakeClientUpdateReminderDismissed(activeProjectId, status.targetVersion);
-                            makeClientUpdateReminderPendingSeenProjectIdRef.current = '';
-                            setMakeClientUpdateReminderVisible(false);
-                            return;
-                        }
-                        setMakeClientUpdateReminderVisible(updateAvailable && !readMakeClientUpdateReminderDismissed(activeProjectId, status.targetVersion));
-                    } else {
-                        makeClientUpdateReminderTargetRef.current = null;
-                        if (makeClientUpdateReminderPendingSeenProjectIdRef.current === activeProjectId) {
-                            makeClientUpdateReminderPendingSeenProjectIdRef.current = '';
-                        }
-                        setMakeClientUpdateReminderVisible(false);
-                    }
-                }
-            })
-            .catch(() => {
-                if (!cancelled) {
-                    setMakeClientUpdateAvailable(false);
-                    setMakeClientUpdateReminderVisible(false);
-                    makeClientUpdateReminderTargetRef.current = null;
-                    if (makeClientUpdateReminderPendingSeenProjectIdRef.current === activeProjectId) {
-                        makeClientUpdateReminderPendingSeenProjectIdRef.current = '';
-                    }
-                }
-            });
-
-        return () => {
-            cancelled = true;
-        };
-    }, [workspace.activeProjectId, workspace.projectSetupRequired]);
 
     const handleExcalidrawPropertyPanelModeChange = useCallback((mode: ExcalidrawPropertyPanelMode) => {
         setExcalidrawPropertyPanelMode(mode);
@@ -2608,8 +2483,6 @@ export default function IndexPage({
             projectTitle: workspace.projectTitle,
             activeProjectId: workspace.activeProjectId,
             projectSetupRequired: workspace.projectSetupRequired,
-            makeClientUpdateAvailable,
-            makeClientUpdateReminderVisible,
             projects: workspace.projects,
             resourceWriteCapabilities,
             localExportCapabilities,
@@ -3022,9 +2895,6 @@ export default function IndexPage({
         setSettingsDialogOpen,
         setAiSettingsDialogOpen,
         setNetworkSettingsDialogOpen,
-        makeClientUpdateReminderVisible,
-        onMakeClientUpdateReminderSeen: markMakeClientUpdateReminderSeen,
-        onMakeClientUpdateAvailabilityChange: handleMakeClientUpdateAvailabilityChange,
         remoteRepositorySettingsOpen,
         setRemoteRepositorySettingsOpen,
         onSettingsSaved: preferences.handleSettingsSaved,

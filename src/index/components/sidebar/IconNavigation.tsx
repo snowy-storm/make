@@ -18,7 +18,6 @@ import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
-    DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 
@@ -119,29 +118,6 @@ export default function IconNavigation({
                             <DropdownMenuItem className="h-7 gap-2 text-sm" onClick={onToggleTheme}>
                                 {isDarkMode ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
                                 {isDarkMode ? '浅色模式' : '深色模式'}
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem
-                                className="h-7 gap-2 text-sm"
-                                onClick={() => window.open('https://axhub.im/', '_blank', 'noopener,noreferrer')}
-                            >
-                                <Globe className="h-3.5 w-3.5" />
-                                Axhub 官网
-                            </DropdownMenuItem>
-                            <DropdownMenuItem
-                                className="h-7 gap-2 text-sm"
-                                onClick={() => window.open('https://github.com/lintendo/Axhub-Make', '_blank', 'noopener,noreferrer')}
-                            >
-                                <Github className="h-3.5 w-3.5" />
-                                GitHub
-                            </DropdownMenuItem>
-                            <DropdownMenuSeparator />
-                            <DropdownMenuItem className="h-7 gap-2 text-sm opacity-80 pointer-events-none">
-                                <Info className="h-3.5 w-3.5" />
-                                <span className="flex w-full items-center justify-between gap-2">
-                                    <span>Axhub Make</span>
-                                    <span className="text-muted-foreground">{makeVersion ? `v${makeVersion}` : '-'}</span>
-                                </span>
                             </DropdownMenuItem>
                         </DropdownMenuContent>
                     </DropdownMenu>

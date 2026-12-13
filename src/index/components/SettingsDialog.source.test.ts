@@ -36,7 +36,7 @@ describe('SettingsDialog source', () => {
         expect(source).toContain('项目设置');
         expect(source).toContain('项目信息');
         expect(source).toContain('项目模板');
-        expect(source).toContain('项目更新');
+        expect(source).not.toContain('项目更新');
         expect(source).toContain('本地 Agent');
         expect(source).toContain('本地应用');
         expect(source).toContain('其他 API');
@@ -54,7 +54,7 @@ describe('SettingsDialog source', () => {
     const templateSettingsSource = readFixedDocumentTemplateSettingsSource();
     const projectTabSource = source.slice(
       source.indexOf('<TabsContent value="project"'),
-      source.indexOf('<TabsContent value="update"'),
+      source.indexOf('<TabsContent value="ai"'),
     );
 
     expect(source).toContain("import { DocumentTemplateSettings } from './settings/FixedDocumentTemplateSettings';");
@@ -112,7 +112,7 @@ describe('SettingsDialog source', () => {
   it('can open directly on the AI settings tab', () => {
     const source = readSource();
 
-    expect(source).toContain("export type SettingsDialogInitialTab = 'project' | 'update' | 'ai' | 'network';");
+    expect(source).toContain("export type SettingsDialogInitialTab = 'project' | 'ai' | 'network';");
     expect(source).toContain('initialTab?: SettingsDialogInitialTab;');
     expect(source).toContain('initialAcpRuntime?: AssistantRuntimeResponse | null;');
     expect(source).toContain('initialAcpFailureSource?: string;');
@@ -175,7 +175,7 @@ describe('SettingsDialog source', () => {
     expect(headerSource).toContain('<Tabs value={projectSettingsSection} onValueChange={handleProjectSettingsSectionChange}');
     expect(headerSource).toContain('<TabsTrigger value="info"');
     expect(headerSource).toContain('<TabsTrigger value="template"');
-    expect(headerSource).toContain('<TabsTrigger value="update"');
+    expect(headerSource).not.toContain('<TabsTrigger value="update"');
     expect(headerSource).toContain('<Tabs value={aiSettingsSection} onValueChange={handleAiSettingsSectionChange}');
     expect(headerSource).toContain('<TabsTrigger value="agent"');
     expect(headerSource).toContain('<TabsTrigger value="app"');
@@ -214,7 +214,7 @@ describe('SettingsDialog source', () => {
     );
     const projectTabSource = source.slice(
       source.indexOf('<TabsContent value="project"'),
-      source.indexOf('<TabsContent value="update"'),
+      source.indexOf('<TabsContent value="ai"'),
     );
     const aiTabSource = source.slice(
       source.indexOf('<TabsContent value="ai"'),
@@ -387,109 +387,17 @@ describe('SettingsDialog source', () => {
     expect(panelSource).not.toContain("<AccordionContent className={cn('pb-4 pt-1', contentClassName)}>");
   });
 
-  it('loads Make client update status from the update tab and applies updates through project APIs', () => {
-    const source = readSource();
-    const updateIndex = source.indexOf('<TabsTrigger value="update"');
-    const aiIndex = source.indexOf('<TabsTrigger value="agent"');
-    const networkIndex = source.indexOf('<TabsTrigger value="network"');
-    const updateTabSource = source.slice(
-      source.indexOf('<TabsContent value="update"'),
-      source.indexOf('<TabsContent value="ai"'),
-    );
-
-    expect(updateIndex).toBeGreaterThan(-1);
-    expect(aiIndex).toBeGreaterThan(-1);
-    expect(networkIndex).toBe(-1);
-    expect(source).toContain('MakeClientUpdateStatus');
-    expect(source).toContain('MakeClientUpdateApplyResult');
-    expect(source).toContain('makeClientUpdateStatus');
-    expect(source).toContain('loadMakeClientUpdateStatus');
-    expect(source).toContain('handleApplyMakeClientUpdate');
-    expect(source).toContain('apiService.getMakeClientUpdateStatus');
-    expect(source).toContain('apiService.applyMakeClientUpdate');
-    expect(source).toContain("if (value === 'update')");
-    expect(updateTabSource).toContain('当前客户端版本');
-    expect(updateTabSource).toContain('最新模板版本');
-    expect(updateTabSource).toContain('项目路径');
-    expect(updateTabSource).toContain("makeClientUpdateStatus?.metadataSource === 'bundled'");
-    expect(updateTabSource).toContain('未能连接线上更新源，当前显示本机可用版本。');
-    expect(updateTabSource).toContain('版本说明');
-    expect(updateTabSource).toContain('makeClientUpdateStatus?.releaseNotes');
-    expect(updateTabSource).toContain('whitespace-pre-wrap');
-    expect(updateTabSource).not.toContain('数据备份方式');
-    expect(updateTabSource).not.toContain('自动压缩包备份');
-    expect(updateTabSource).not.toContain('更新方式');
-    expect(source).not.toContain('Git 保护');
-    expect(updateTabSource).not.toContain('Git 状态');
-    expect(updateTabSource).not.toContain('工作区有改动');
-    expect(updateTabSource).toContain('检测更新');
-    expect(updateTabSource).toContain('开始更新');
-    expect(updateTabSource).toContain('更新前会自动备份本次覆盖的文件。你也可以先通过“仓库”入口提交一版作为额外备份。');
-    expect(updateTabSource).toContain('{makeClientUpdateAvailable && !makeClientUpdateApplying ? (');
-    expect(source).not.toContain('onOpenVersionCollaboration');
-    expect(updateTabSource).toContain('正在更新项目');
-    expect(updateTabSource).toContain('正在执行完整模板更新流程，请保持此窗口打开。');
-    expect(updateTabSource).toContain('更新失败时会保留错误诊断和备份位置，方便继续处理。');
-    expect(updateTabSource).toContain('makeClientUpdateResult.postUpdateWarning');
-    expect(updateTabSource).toContain('项目模板文件已更新完成。依赖安装或项目清单同步需要稍后重试。');
-    expect(updateTabSource).toContain('后续步骤需要处理');
-    expect(source).toContain('项目模板已更新完成；依赖安装或清单同步需要稍后重试');
-    expect(updateTabSource).not.toContain('MAKE_CLIENT_UPDATE_STEPS.map');
-    expect(updateTabSource).not.toContain('检测版本');
-    expect(source).not.toContain('下载模板');
-    expect(source).not.toContain('创建备份中');
-    expect(source).not.toContain('覆盖文件中');
-    expect(source).not.toContain('写入版本');
-    expect(source).not.toContain('安装依赖/同步元数据');
-    expect(updateTabSource).toContain('复制给 AI 处理');
-    expect(updateTabSource).toContain('backupRoot');
-    expect(updateTabSource).toContain('备份位置');
-    expect(updateTabSource).toContain('backupZipPath');
-    expect(updateTabSource).toContain('备份压缩包');
-    expect(updateTabSource).toContain('上次更新记录');
-    expect(updateTabSource).toContain('版本变化');
-    expect(updateTabSource).toContain('覆盖文件');
-    expect(updateTabSource).toContain('复制给 AI 处理/还原');
-    expect(source).toContain('我不懂命令行、Node.js、npm 或 pnpm。请你把每一步都说清楚');
-    expect(source).not.toContain('我不懂命令行、Git、Node.js、npm 或 pnpm');
-    expect(source).toContain("const visibleMakeClientUpdateBlocker = makeClientUpdateAvailable ? getVisibleMakeClientUpdateBlocker(makeClientUpdateStatus) : '';");
-    expect(source).toContain('const latestMakeClientUpdateBackup = makeClientUpdateResult?.backupRecord || makeClientUpdateStatus?.lastBackup || null;');
-    expect(updateTabSource).not.toContain('当前项目没有可用的 Git 版本记录，会先备份再覆盖官方文件');
-    expect(source).toContain('getVisibleMakeClientUpdateBlocker');
-    expect(source).toContain('makeClientUpdateCanApply');
-    expect(source).toContain('buildMakeClientUpdateFailurePrompt');
-    expect(source).toContain('formatMakeClientUpdateError');
-    expect(source).not.toContain('formatMakeClientUpdateGitStatus');
-    expect(source).not.toContain('isMakeClientUpdateGitReady');
-    expect(source).not.toContain('isMakeClientUpdateBackupMode');
-    expect(updateTabSource).not.toContain('回退');
-  });
-
-  it('marks unread project updates in the settings tab switcher', () => {
-    const source = readSource();
-    const updateTriggerSource = source.slice(
-      source.indexOf('<TabsTrigger value="update"'),
-      source.indexOf('</TabsTrigger>', source.indexOf('<TabsTrigger value="update"')),
-    );
-
-    expect(source).toContain('const makeClientUpdateAvailable = makeClientUpdateStatus?.updateAvailable === true;');
-    expect(source).toContain('makeClientUpdateReminderVisible?: boolean;');
-    expect(source).toContain('onMakeClientUpdateReminderSeen?: () => void;');
-    expect(updateTriggerSource).toContain('relative');
-    expect(updateTriggerSource).toContain('{makeClientUpdateReminderVisible ? (');
-    expect(updateTriggerSource).toContain('aria-label="有项目更新"');
-    expect(updateTriggerSource).toContain('bg-destructive');
-    expect(source).toContain("if (value === 'update') {");
-    expect(source).toContain('onMakeClientUpdateReminderSeen?.();');
-  });
-
-  it('notifies the page when make client update availability changes', () => {
+  it('does not offer official template updates for an already customized project', () => {
     const source = readSource();
 
-    expect(source).toContain('onMakeClientUpdateAvailabilityChange?: (status: MakeClientUpdateStatus | null) => void;');
-    expect(source).toContain('onMakeClientUpdateAvailabilityChange,');
-    expect(source).toContain('onMakeClientUpdateAvailabilityChange?.(status);');
-    expect(source).toContain('onMakeClientUpdateAvailabilityChange?.(null);');
+    expect(source).not.toContain('<TabsTrigger value="update"');
+    expect(source).not.toContain('<TabsContent value="update"');
+    expect(source).not.toContain('makeClientUpdate');
+    expect(source).not.toContain('getMakeClientUpdateStatus');
+    expect(source).not.toContain('applyMakeClientUpdate');
+    expect(source).not.toContain('项目更新');
+    expect(source).not.toContain('检测更新');
+    expect(source).not.toContain('有项目更新');
   });
 
   it('keeps version and collaboration out of project settings tabs', () => {
@@ -650,7 +558,7 @@ describe('SettingsDialog source', () => {
     );
     const refreshSource = source.slice(
       source.indexOf('const handleLocalAcpRuntimeRefresh = async () => {'),
-      source.indexOf('const loadMakeClientUpdateStatus = async'),
+      source.indexOf('const handleTabValueChange = (value: string) => {'),
     );
 
     expect(source).toContain('const localAcpAutoCloseBlockedRef = useRef(false);');

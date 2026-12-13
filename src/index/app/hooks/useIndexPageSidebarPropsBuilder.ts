@@ -34,8 +34,6 @@ interface UseIndexPageSidebarPropsBuilderParams {
         projectTitle: string;
         activeProjectId: string | null;
         projectSetupRequired?: boolean;
-        makeClientUpdateAvailable?: boolean;
-        makeClientUpdateReminderVisible?: boolean;
         projects: any[];
         resourceWriteCapabilities: ResourceWriteCapabilities;
         localExportCapabilities: LocalExportCapabilities;
@@ -148,8 +146,6 @@ export function useIndexPageSidebarPropsBuilder({
             projectTitle: state.projectTitle,
             activeProjectId: state.activeProjectId,
             projectSetupRequired: state.projectSetupRequired,
-            makeClientUpdateAvailable: state.makeClientUpdateAvailable,
-            makeClientUpdateReminderVisible: state.makeClientUpdateReminderVisible,
             projects: state.projects,
             resourceWriteCapabilities: state.resourceWriteCapabilities,
             localExportCapabilities: state.localExportCapabilities,

@@ -191,6 +191,17 @@ describe('ContentPanel make client project setup source', () => {
     expect(prototypeToolbarSource).not.toContain('onImportPrototype');
   });
 
+  it('hides the sidebar more menu in the import pool', () => {
+    const source = readContentPanelSource();
+    const headerSource = source.slice(
+      source.indexOf('<div className="flex items-center justify-between p-2">'),
+      source.indexOf('<AiStrategyTemplatesDialog'),
+    );
+
+    expect(headerSource).toContain('{isImportPoolActive ? null : (');
+    expect(headerSource).toContain('<span className="sr-only">更多</span>');
+  });
+
   it('adds start-page create entries to resource and design toolbars with scoped actions', () => {
     const source = readContentPanelSource();
     const documentToolbarSource = source.slice(
@@ -577,13 +588,8 @@ describe('ContentPanel chrome styles source', () => {
     expect(menuSource).not.toContain('版本和协作');
   });
 
-  it('shows unread update badges on the menu trigger and settings menu without tagging project rows', () => {
+  it('opens project settings without an official template update reminder', () => {
     const source = readContentPanelSource();
-    const triggerAnchor = source.indexOf('<Menu className="h-4 w-4" />');
-    const triggerSource = source.slice(
-      source.lastIndexOf('<DropdownMenuTrigger asChild>', triggerAnchor),
-      source.indexOf('</DropdownMenuTrigger>', triggerAnchor),
-    );
     const menuSource = source.slice(
       source.indexOf('<DropdownMenuContent align="start" className="text-sm min-w-[132px]">'),
       source.indexOf('<DropdownMenuItem className="h-7 gap-2 text-sm" onClick={onToggleTheme}>'),
@@ -593,18 +599,11 @@ describe('ContentPanel chrome styles source', () => {
       source.indexOf('</DropdownMenuContent>', source.indexOf('<DropdownMenu open={projectSwitcherMenuOpen}')),
     );
 
-    expect(source).toContain('makeClientUpdateAvailable?: boolean;');
-    expect(source).toContain('makeClientUpdateReminderVisible?: boolean;');
-    expect(source).toContain('makeClientUpdateAvailable,');
-    expect(source).toContain('makeClientUpdateReminderVisible,');
-    expect(triggerSource).toContain('relative');
-    expect(triggerSource).toContain('{makeClientUpdateReminderVisible ? (');
-    expect(triggerSource).toContain('aria-label="有项目更新"');
-    expect(menuSource).toContain('{makeClientUpdateReminderVisible ? (');
-    expect(menuSource).toContain('aria-label="有项目更新"');
-    expect(menuSource).toContain('bg-destructive');
-    expect(source).toContain("onSettingsClick(makeClientUpdateReminderVisible ? 'update' : 'project');");
-    expect(switcherSource).not.toContain('{active && makeClientUpdateAvailable ? (');
+    expect(source).not.toContain('makeClientUpdateAvailable');
+    expect(source).not.toContain('makeClientUpdateReminderVisible');
+    expect(source).not.toContain('有项目更新');
+    expect(menuSource).toContain('项目设置');
+    expect(source).toContain("onSettingsClick('project');");
     expect(switcherSource).not.toContain('border-destructive/30');
   });
 });
@@ -1265,7 +1264,7 @@ describe('ContentPanel settings menu source', () => {
     expect(source).toContain('initialMode={projectSetupInitialMode}');
   });
 
-  it('opens settings from the dropdown select event after the menu closes and jumps to updates when needed', () => {
+  it('opens project settings from the dropdown select event after the menu closes', () => {
     const source = readContentPanelSource();
     const menuSource = source.slice(
       source.indexOf('<DropdownMenuContent align="start"'),
@@ -1274,7 +1273,7 @@ describe('ContentPanel settings menu source', () => {
 
     expect(source).toContain('const handleSettingsMenuSelect = useCallback(() => {');
     expect(source).toContain('window.setTimeout(() => {');
-    expect(source).toContain("onSettingsClick(makeClientUpdateReminderVisible ? 'update' : 'project');");
+    expect(source).toContain("onSettingsClick('project');");
     expect(menuSource).toContain('onSelect={handleSettingsMenuSelect}');
     expect(menuSource).not.toContain('onClick={onSettingsClick}');
   });

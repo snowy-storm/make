@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { ClaudeCode, Codex, Cursor, DeepSeek, Grok, OpenCode } from '@lobehub/icons';
 import { QRCode } from 'antd';
-import { AlertTriangle, CheckCircle2, Copy, Loader2, Play, RefreshCw, Trash2, X } from 'lucide-react';
+import { AlertTriangle, Copy, Loader2, Play, RefreshCw, Trash2, X } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { codeBuddyIconUrl, qoderIconUrl } from '../assets/brand-icons/brandIconUrls';
@@ -28,7 +28,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { apiService, resolveMakeApiOrigin, type AgentVersionsResponse, type AssistantRuntimeResponse, type LanAccessStatusResponse, type MakeClientUpdateApplyResult, type MakeClientUpdateBackupRecord, type MakeClientUpdateStatus } from '../services/api';
+import { apiService, resolveMakeApiOrigin, type AgentVersionsResponse, type AssistantRuntimeResponse, type LanAccessStatusResponse } from '../services/api';
 import { requireProjectScope, withProjectScope } from '../services/projectScope';
 import { fillUnsetAiPurposePromptClients, normalizePromptClientPreference } from '../../common/promptExecution';
 import { ACP_PROVIDER_OPTIONS, type AcpProviderKey } from '../../common/acpModelConfig';
@@ -42,10 +42,6 @@ import {
     type NotificationSettings,
     writeNotificationSettings,
 } from '../domains/notifications/notificationSettings';
-import {
-    buildMakeClientUpdateFailurePrompt,
-    formatMakeClientUpdateError,
-} from '../utils/projectSetupErrors';
 import type { MainIDEPreference } from '../../common/ide';
 import type { PromptClientPreference } from '../types';
 import {
@@ -80,7 +76,7 @@ import {
     type VoiceAssistantSettingsSectionHandle,
 } from './settings/VoiceAssistantSettingsSection';
 
-export type SettingsDialogInitialTab = 'project' | 'update' | 'ai' | 'network';
+export type SettingsDialogInitialTab = 'project' | 'ai' | 'network';
 export interface SettingsDialogAIContext {
     runtime?: AssistantRuntimeResponse | null;
     failureSource?: string;
@@ -94,9 +90,6 @@ interface SettingsDialogProps {
     standalone?: 'ai' | 'network';
     onClose: () => void;
     onSaved?: () => void;
-    makeClientUpdateReminderVisible?: boolean;
-    onMakeClientUpdateReminderSeen?: () => void;
-    onMakeClientUpdateAvailabilityChange?: (status: MakeClientUpdateStatus | null) => void;
     initialTab?: SettingsDialogInitialTab;
     initialAcpRuntime?: AssistantRuntimeResponse | null;
     initialAcpFailureSource?: string;
@@ -367,54 +360,6 @@ function formatAiImageConfigLastTestTime(testedAt?: number): string {
     }).format(new Date(testedAt));
 }
 
-function formatMakeClientUpdateActionLabel(
-    status: MakeClientUpdateStatus | null,
-    applying: boolean,
-): string {
-    if (applying) return '更新中...';
-    if (!status) return '开始更新';
-    if (!status.updateAvailable) return '已是最新';
-    return '开始更新';
-}
-
-function getVisibleMakeClientUpdateBlocker(status: MakeClientUpdateStatus | null): string {
-    if (!status) return '请先检测更新状态';
-    return status.blockedReasons[0]?.message || '';
-}
-
-function formatMakeClientUpdateBackupTime(value?: string): string {
-    if (!value) return '未知';
-    const timestamp = Date.parse(value);
-    if (Number.isNaN(timestamp)) return '未知';
-    return new Intl.DateTimeFormat('zh-CN', {
-        month: '2-digit',
-        day: '2-digit',
-        hour: '2-digit',
-        minute: '2-digit',
-    }).format(new Date(timestamp));
-}
-
-function buildMakeClientUpdateRestorePrompt(record: MakeClientUpdateBackupRecord): string {
-    return [
-        '请帮我根据 Axhub Make 客户端更新备份处理还原或排查。',
-        '',
-        '我不懂命令行、Node.js、npm 或 pnpm。请你把每一步都说清楚，一次只让我执行一个命令，并解释这个命令是在检查什么或修复什么。',
-        '',
-        '**备份信息**：',
-        `备份目录：${record.backupRoot}`,
-        `备份压缩包：${record.backupZipPath}`,
-        `备份日志：${record.manifestPath}`,
-        `版本变化：${record.currentVersion} -> ${record.targetVersion}`,
-        `覆盖文件数量：${record.writtenFilesCount}`,
-        '',
-        '**处理要求**：',
-        '- 请先读取 manifest.json，确认 original/ 中有哪些文件可恢复。',
-        '- 不要默认直接覆盖我当前项目里的新文件；先说明会恢复哪些文件、风险是什么。',
-        '- 如果需要还原，请优先从 original/ 逐个恢复被覆盖文件。',
-        '- 不要删除我的用户原型、资源、运行记录或备份目录。',
-    ].join('\n');
-}
-
 function formatLocalAcpCheckedAt(checkedAt?: string): string {
     if (!checkedAt) return '未检测';
     const timestamp = Date.parse(checkedAt);
@@ -493,13 +438,13 @@ function isAiRunAcpRuntimeUnavailable(error: unknown): error is AiRunClientError
     return record.code === 'ACP_RUNTIME_UNAVAILABLE' || record.action === 'open-ai-settings';
 }
 
-export default function SettingsDialog({ open, projectId, standalone, onClose, onSaved, makeClientUpdateReminderVisible, onMakeClientUpdateReminderSeen, onMakeClientUpdateAvailabilityChange, initialTab = 'project', initialAcpRuntime = null, initialAcpFailureSource = '', initialAcpFailureMessage = '', initialVoiceSection, conversationUiEnabled = true }: SettingsDialogProps) {
+export default function SettingsDialog({ open, projectId, standalone, onClose, onSaved, initialTab = 'project', initialAcpRuntime = null, initialAcpFailureSource = '', initialAcpFailureMessage = '', initialVoiceSection, conversationUiEnabled = true }: SettingsDialogProps) {
     const isAiStandalone = standalone === 'ai';
     const isNetworkStandalone = standalone === 'network';
     const [loading, setLoading] = useState(false);
     const [formState, setFormState] = useState<SettingsFormState>(DEFAULT_FORM_STATE);
     const [activeTab, setActiveTab] = useState<SettingsDialogInitialTab>(isAiStandalone ? 'ai' : isNetworkStandalone ? 'network' : 'project');
-    const [projectSettingsSection, setProjectSettingsSection] = useState<'info' | 'template' | 'update'>(initialTab === 'update' ? 'update' : 'info');
+    const [projectSettingsSection, setProjectSettingsSection] = useState<'info' | 'template'>('info');
     const [aiSettingsSection, setAiSettingsSection] = useState<'agent' | 'app' | 'other'>('agent');
     const [notificationSettings, setNotificationSettings] = useState(readNotificationSettings);
     const [agentVersions, setAgentVersions] = useState<AgentVersionMap>({});
@@ -530,11 +475,6 @@ export default function SettingsDialog({ open, projectId, standalone, onClose, o
     const [aiStrategyTemplates, setAiStrategyTemplates] = useState<Array<{ id: string; name: string }>>([]);
     const [selectedAiStrategyTemplateId, setSelectedAiStrategyTemplateId] = useState('');
     const [aiStrategyTemplateApplying, setAiStrategyTemplateApplying] = useState(false);
-    const [makeClientUpdateStatus, setMakeClientUpdateStatus] = useState<MakeClientUpdateStatus | null>(null);
-    const [makeClientUpdateResult, setMakeClientUpdateResult] = useState<MakeClientUpdateApplyResult | null>(null);
-    const [makeClientUpdateError, setMakeClientUpdateError] = useState<unknown>(null);
-    const [makeClientUpdateStatusLoading, setMakeClientUpdateStatusLoading] = useState(false);
-    const [makeClientUpdateApplying, setMakeClientUpdateApplying] = useState(false);
     const agentVersionCacheRef = useRef<AgentVersionCache | null>(null);
     const notificationPlayerRef = useRef<NotificationPlayer | null>(null);
     if (!notificationPlayerRef.current) {
@@ -550,10 +490,6 @@ export default function SettingsDialog({ open, projectId, standalone, onClose, o
     const localAcpHasCorsFailure = isLocalAcpCorsFailure(localAcpRuntime, localAcpFailureContext?.message);
     const localAcpActionLabel = localAcpConnected || localAcpHasCorsFailure ? '重新检测' : '链接';
     const localAcpActionBusy = localAcpConnecting || localAcpRefreshing;
-    const makeClientUpdateAvailable = makeClientUpdateStatus?.updateAvailable === true;
-    const visibleMakeClientUpdateBlocker = makeClientUpdateAvailable ? getVisibleMakeClientUpdateBlocker(makeClientUpdateStatus) : '';
-    const makeClientUpdateCanApply = Boolean(makeClientUpdateAvailable && makeClientUpdateStatus?.canApply);
-    const latestMakeClientUpdateBackup = makeClientUpdateResult?.backupRecord || makeClientUpdateStatus?.lastBackup || null;
     const installedLocalAiAgentOptions = LOCAL_AI_AGENT_OPTIONS.filter(
         (option) => agentVersions[option.versionKey]?.status === 'installed',
     );
@@ -566,15 +502,12 @@ export default function SettingsDialog({ open, projectId, standalone, onClose, o
         if (!open) {
             settingsDialogInitializedRef.current = false;
             setActiveTab(isAiStandalone ? 'ai' : isNetworkStandalone ? 'network' : 'project');
-            setProjectSettingsSection(initialTab === 'update' ? 'update' : 'info');
+            setProjectSettingsSection('info');
             setAiSettingsSection('agent');
             setAgentProviderTests({});
             setAiImageConfigTest({ status: 'idle' });
             setAiImageApiKeyConfigured(false);
             setAiImageApiKeyClearRequested(false);
-            setMakeClientUpdateStatus(null);
-            setMakeClientUpdateResult(null);
-            setMakeClientUpdateError(null);
             setLocalAcpRuntime(null);
             setLocalAcpFailureContext(null);
             setLocalAcpConnecting(false);
@@ -602,10 +535,7 @@ export default function SettingsDialog({ open, projectId, standalone, onClose, o
 
         setNotificationSettings(readNotificationSettings());
         setActiveTab(isAiStandalone ? 'ai' : isNetworkStandalone ? 'network' : 'project');
-        setProjectSettingsSection(initialTab === 'update' ? 'update' : 'info');
-        if (!isAiStandalone && !isNetworkStandalone && initialTab === 'update') {
-            onMakeClientUpdateReminderSeen?.();
-        }
+        setProjectSettingsSection('info');
         if (isAiStandalone && initialAcpRuntime && initialAcpRuntime.health.status !== 'ready') {
             setLocalAcpRuntime(initialAcpRuntime);
             setLocalAcpFailureContext({
@@ -628,7 +558,7 @@ export default function SettingsDialog({ open, projectId, standalone, onClose, o
             }
             void loadLanAccessStatus();
         }
-    }, [open, initialAcpRuntime, initialAcpFailureMessage, initialAcpFailureSource, initialTab, isAiStandalone, isNetworkStandalone, onMakeClientUpdateReminderSeen]);
+    }, [open, initialAcpRuntime, initialAcpFailureMessage, initialAcpFailureSource, initialTab, isAiStandalone, isNetworkStandalone]);
 
     const updateField = <K extends keyof SettingsFormState>(key: K, value: SettingsFormState[K]) => {
         setFormState((previous) => ({ ...previous, [key]: value }));
@@ -661,9 +591,6 @@ export default function SettingsDialog({ open, projectId, standalone, onClose, o
             setAiImageApiKeyClearRequested(false);
             setAvailableLANHosts(Array.isArray(config.availableLANHosts) ? config.availableLANHosts : []);
             setAiImageConfigLastTest(normalizeAiImageConfigLastTest(config.ai?.imageGeneration?.lastTest));
-            if (initialTab === 'update' && activeProjectId) {
-                void loadMakeClientUpdateStatus(activeProjectId);
-            }
             return config;
         } catch (error) {
             console.error('Error loading config:', error);
@@ -1017,50 +944,11 @@ export default function SettingsDialog({ open, projectId, standalone, onClose, o
         });
     };
 
-    const loadMakeClientUpdateStatus = async (projectId = activeProjectId) => {
-        if (!projectId) {
-            setMakeClientUpdateError(new Error('当前没有已注册的 Make Client 项目'));
-            onMakeClientUpdateAvailabilityChange?.(null);
-            return;
-        }
-        setMakeClientUpdateStatusLoading(true);
-        setMakeClientUpdateError(null);
-        try {
-            const status = await apiService.getMakeClientUpdateStatus(projectId);
-            setMakeClientUpdateStatus(status);
-            onMakeClientUpdateAvailabilityChange?.(status);
-        } catch (error: any) {
-            setMakeClientUpdateError(error);
-            onMakeClientUpdateAvailabilityChange?.(null);
-            toast.error(formatMakeClientUpdateError(error, '检测项目更新失败'));
-        } finally {
-            setMakeClientUpdateStatusLoading(false);
-        }
-    };
-
     const handleTabValueChange = (value: string) => {
-        if (value === 'update') {
-            setActiveTab('project');
-            handleProjectSettingsSectionChange('update');
-            return;
-        }
         setActiveTab(value === 'ai' ? 'ai' : value === 'network' ? 'network' : 'project');
         if (value === 'ai') {
             void handleLocalAcpRuntimeCheck({ silent: true });
             void loadAgentVersions();
-        }
-        if (value === 'update') {
-            onMakeClientUpdateReminderSeen?.();
-            if (activeProjectId) {
-                void loadMakeClientUpdateStatus(activeProjectId);
-            } else {
-                void loadConfig().then((config) => {
-                    const projectId = typeof config?.projectId === 'string' ? config.projectId.trim() : '';
-                    if (projectId) {
-                        void loadMakeClientUpdateStatus(projectId);
-                    }
-                });
-            }
         }
     };
 
@@ -1073,69 +961,7 @@ export default function SettingsDialog({ open, projectId, standalone, onClose, o
     };
 
     const handleProjectSettingsSectionChange = (value: string) => {
-        if (value !== 'template' && value !== 'update') {
-            setProjectSettingsSection('info');
-            return;
-        }
-        setProjectSettingsSection(value);
-        if (value === 'update') {
-            onMakeClientUpdateReminderSeen?.();
-            if (activeProjectId) {
-                void loadMakeClientUpdateStatus(activeProjectId);
-            }
-        }
-    };
-
-    const handleApplyMakeClientUpdate = async () => {
-        if (!activeProjectId) {
-            toast.error('当前没有已注册的 Make Client 项目');
-            return;
-        }
-        setMakeClientUpdateApplying(true);
-        setMakeClientUpdateError(null);
-        setMakeClientUpdateResult(null);
-        try {
-            const result = await apiService.applyMakeClientUpdate(activeProjectId);
-            setMakeClientUpdateResult(result);
-            if (result.postUpdateWarning) {
-                toast.success('项目模板已更新完成；依赖安装或清单同步需要稍后重试');
-            } else {
-                toast.success('项目更新完成，请重启或刷新客户端');
-            }
-            void loadMakeClientUpdateStatus(activeProjectId);
-        } catch (error: any) {
-            setMakeClientUpdateError(error);
-            toast.error(formatMakeClientUpdateError(error, '项目更新失败'));
-        } finally {
-            setMakeClientUpdateApplying(false);
-        }
-    };
-
-    const handleCopyMakeClientUpdateFailurePrompt = async () => {
-        const displayMessage = formatMakeClientUpdateError(makeClientUpdateError, '项目更新失败');
-        const prompt = buildMakeClientUpdateFailurePrompt(makeClientUpdateError, {
-            displayMessage,
-            currentUrl: window.location.href,
-        });
-        try {
-            await navigator.clipboard.writeText(prompt);
-            toast.success('已复制给 AI 处理的提示词');
-        } catch {
-            toast.error('复制失败，请手动选择错误信息');
-        }
-    };
-
-    const handleCopyMakeClientUpdateRestorePrompt = async () => {
-        if (!latestMakeClientUpdateBackup) {
-            toast.error('未找到可复制的更新备份记录');
-            return;
-        }
-        try {
-            await navigator.clipboard.writeText(buildMakeClientUpdateRestorePrompt(latestMakeClientUpdateBackup));
-            toast.success('已复制给 AI 处理/还原的提示词');
-        } catch {
-            toast.error('复制失败，请手动选择备份记录');
-        }
+        setProjectSettingsSection(value === 'template' ? 'template' : 'info');
     };
 
     const handleCopyLocalAcpRepairCommand = async () => {
@@ -1629,15 +1455,9 @@ export default function SettingsDialog({ open, projectId, standalone, onClose, o
                         <div className="flex items-center justify-between gap-3">
                             {activeTab === 'project' ? (
                                 <Tabs value={projectSettingsSection} onValueChange={handleProjectSettingsSectionChange} className="min-w-0 flex-1">
-                                    <TabsList className="grid h-8 w-full max-w-[580px] grid-cols-3 rounded-lg border border-border/70 bg-muted/50 p-0.5">
+                                    <TabsList className="grid h-8 w-full max-w-[386px] grid-cols-2 rounded-lg border border-border/70 bg-muted/50 p-0.5">
                                         <TabsTrigger value="info" className="h-full rounded-md px-2.5 py-0 text-[13px] leading-none data-[state=active]:shadow-none">项目信息</TabsTrigger>
                                         <TabsTrigger value="template" className="h-full rounded-md px-2.5 py-0 text-[13px] leading-none data-[state=active]:shadow-none">项目模板</TabsTrigger>
-                                        <TabsTrigger value="update" className="relative h-full rounded-md px-2.5 py-0 text-[13px] leading-none data-[state=active]:shadow-none">
-                                            项目更新
-                                            {makeClientUpdateReminderVisible ? (
-                                                <span aria-label="有项目更新" className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-destructive" />
-                                            ) : null}
-                                        </TabsTrigger>
                                     </TabsList>
                                 </Tabs>
                             ) : activeTab === 'ai' ? (
@@ -1719,182 +1539,6 @@ export default function SettingsDialog({ open, projectId, standalone, onClose, o
                                     </div>
                                     <DocumentTemplateSettings projectId={projectId} />
                                 </section>
-                            </TabsContent>
-                            <TabsContent value="update" className="m-0 space-y-4">
-
-                        <section className="space-y-4">
-                            <div className="flex items-start justify-between gap-3">
-                                <div className="space-y-1">
-                                    <p className="text-xs text-muted-foreground">更新当前已注册 Make Client 项目的官方模板文件。</p>
-                                </div>
-                                <Button
-                                    type="button"
-                                    variant="outline"
-                                    size="sm"
-                                    className="h-8 gap-1.5"
-                                    onClick={() => loadMakeClientUpdateStatus()}
-                                    disabled={makeClientUpdateStatusLoading || makeClientUpdateApplying}
-                                >
-                                    {makeClientUpdateStatusLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-                                    检测更新
-                                </Button>
-                            </div>
-
-                            <div className="grid gap-2 rounded-md border border-border bg-muted/20 p-3 text-xs">
-                                <div className="grid grid-cols-[112px_minmax(0,1fr)] gap-2">
-                                    <span className="text-muted-foreground">当前客户端版本</span>
-                                    <span className="truncate font-medium text-foreground">{makeClientUpdateStatus?.currentVersion || '未检测'}</span>
-                                </div>
-                                <div className="grid grid-cols-[112px_minmax(0,1fr)] gap-2">
-                                    <span className="text-muted-foreground">最新模板版本</span>
-                                    <span className="truncate font-medium text-foreground">{makeClientUpdateStatus?.targetVersion || '未检测'}</span>
-                                </div>
-                                <div className="grid grid-cols-[112px_minmax(0,1fr)] gap-2">
-                                    <span className="text-muted-foreground">项目路径</span>
-                                    <span className="truncate font-medium text-foreground" title={makeClientUpdateStatus?.projectRoot || ''}>{makeClientUpdateStatus?.projectRoot || '未检测'}</span>
-                                </div>
-                            </div>
-
-                            {makeClientUpdateStatus?.metadataSource === 'bundled' ? (
-                                <div
-                                    className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:border-amber-800/40 dark:bg-amber-950/30 dark:text-amber-300"
-                                    title={makeClientUpdateStatus.metadataError || undefined}
-                                >
-                                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                                    <span>未能连接线上更新源，当前显示本机可用版本。</span>
-                                </div>
-                            ) : null}
-
-                            {makeClientUpdateStatus?.releaseNotes ? (
-                                <div className="space-y-2 rounded-md border border-border bg-muted/20 p-3 text-xs">
-                                    <div className="font-medium text-foreground">版本说明</div>
-                                    <div className="max-h-40 overflow-y-auto whitespace-pre-wrap break-words leading-5 text-muted-foreground">
-                                        {makeClientUpdateStatus.releaseNotes}
-                                    </div>
-                                </div>
-                            ) : null}
-
-                            {visibleMakeClientUpdateBlocker ? (
-                                <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:border-amber-800/40 dark:bg-amber-950/30 dark:text-amber-300">
-                                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                                    <span>{visibleMakeClientUpdateBlocker}</span>
-                                </div>
-                            ) : null}
-
-                            {makeClientUpdateAvailable && !makeClientUpdateApplying ? (
-                                <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:border-amber-800/40 dark:bg-amber-950/30 dark:text-amber-300">
-                                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                                    <span>
-                                        更新前会自动备份本次覆盖的文件。你也可以先通过“仓库”入口提交一版作为额外备份。
-                                    </span>
-                                </div>
-                            ) : null}
-
-                            {makeClientUpdateApplying ? (
-                                <div className="flex items-start gap-2 rounded-md border border-border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
-                                    <Loader2 className="mt-0.5 h-3.5 w-3.5 shrink-0 animate-spin" />
-                                    <div className="min-w-0 space-y-1">
-                                        <div className="font-medium text-foreground">正在更新项目</div>
-                                        <div>正在执行完整模板更新流程，请保持此窗口打开。</div>
-                                        <div>更新失败时会保留错误诊断和备份位置，方便继续处理。</div>
-                                    </div>
-                                </div>
-                            ) : null}
-
-                            {makeClientUpdateResult ? (
-                                <div className="space-y-2 rounded-md border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-700 dark:border-emerald-800/40 dark:bg-emerald-950/30 dark:text-emerald-300">
-                                    <div className="flex items-start gap-2">
-                                        <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                                        <span>{makeClientUpdateResult.postUpdateWarning ? '项目模板文件已更新完成。依赖安装或项目清单同步需要稍后重试。' : '项目更新完成。建议重启或刷新客户端后继续使用。'}</span>
-                                    </div>
-                                    <div className="grid grid-cols-[64px_minmax(0,1fr)] gap-2 pl-5">
-                                        <span className="text-emerald-600/80 dark:text-emerald-300/80">备份位置</span>
-                                        <span className="truncate font-mono text-[11px]" title={makeClientUpdateResult.backupRoot}>{makeClientUpdateResult.backupRoot}</span>
-                                        <span className="text-emerald-600/80 dark:text-emerald-300/80">备份压缩包</span>
-                                        <span className="truncate font-mono text-[11px]" title={makeClientUpdateResult.backupZipPath}>{makeClientUpdateResult.backupZipPath}</span>
-                                    </div>
-                                </div>
-                            ) : null}
-
-                            {makeClientUpdateResult?.postUpdateWarning ? (
-                                <div className="flex items-start gap-2 rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-700 dark:border-amber-800/40 dark:bg-amber-950/30 dark:text-amber-300">
-                                    <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                                    <div className="min-w-0 space-y-1">
-                                        <div className="font-medium">后续步骤需要处理</div>
-                                        <div>模板已经更新到新版本，但依赖安装或项目清单同步没有完成。请刷新或重启客户端；如果仍异常，再重新检测并处理依赖。</div>
-                                    </div>
-                                </div>
-                            ) : null}
-
-                            {latestMakeClientUpdateBackup ? (
-                                <div className="space-y-2 rounded-md border border-border bg-muted/20 px-3 py-2 text-xs">
-                                    <div className="flex items-center justify-between gap-2">
-                                        <div className="font-medium text-foreground">上次更新记录</div>
-                                        <Button
-                                            type="button"
-                                            variant="outline"
-                                            size="sm"
-                                            className="h-7 gap-1.5"
-                                            onClick={handleCopyMakeClientUpdateRestorePrompt}
-                                        >
-                                            <Copy className="h-3.5 w-3.5" />
-                                            复制给 AI 处理/还原
-                                        </Button>
-                                    </div>
-                                    <div className="grid grid-cols-[78px_minmax(0,1fr)] gap-2">
-                                        <span className="text-muted-foreground">更新时间</span>
-                                        <span className="truncate font-medium text-foreground">{formatMakeClientUpdateBackupTime(latestMakeClientUpdateBackup.completedAt)}</span>
-                                        <span className="text-muted-foreground">版本变化</span>
-                                        <span className="truncate font-medium text-foreground">{latestMakeClientUpdateBackup.currentVersion} -&gt; {latestMakeClientUpdateBackup.targetVersion}</span>
-                                        <span className="text-muted-foreground">覆盖文件</span>
-                                        <span className="truncate font-medium text-foreground">{latestMakeClientUpdateBackup.writtenFilesCount} 个文件</span>
-                                        <span className="text-muted-foreground">备份目录</span>
-                                        <span className="truncate font-mono text-[11px]" title={latestMakeClientUpdateBackup.backupRoot}>{latestMakeClientUpdateBackup.backupRoot}</span>
-                                        <span className="text-muted-foreground">备份压缩包</span>
-                                        <span className="truncate font-mono text-[11px]" title={latestMakeClientUpdateBackup.backupZipPath}>{latestMakeClientUpdateBackup.backupZipPath}</span>
-                                    </div>
-                                </div>
-                            ) : null}
-
-                            {makeClientUpdateError ? (
-                                <div className="space-y-2 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs">
-                                    <div className="flex items-start gap-2 text-destructive">
-                                        <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                                        <span>{formatMakeClientUpdateError(makeClientUpdateError, '项目更新失败')}</span>
-                                    </div>
-                                    <Button
-                                        type="button"
-                                        variant="outline"
-                                        size="sm"
-                                        className="h-8 gap-1.5"
-                                        onClick={handleCopyMakeClientUpdateFailurePrompt}
-                                    >
-                                        <Copy className="h-3.5 w-3.5" />
-                                        复制给 AI 处理
-                                    </Button>
-                                </div>
-                            ) : null}
-
-                            <div className="flex items-center justify-end gap-2 pt-1">
-                                <Button
-                                    type="button"
-                                    variant="brand"
-                                    size="sm"
-                                    className="gap-1.5"
-                                    onClick={handleApplyMakeClientUpdate}
-                                    aria-label="开始更新"
-                                    disabled={
-                                        makeClientUpdateApplying
-                                        || makeClientUpdateStatusLoading
-                                        || !makeClientUpdateCanApply
-                                    }
-                                    title={visibleMakeClientUpdateBlocker}
-                                >
-                                    {makeClientUpdateApplying ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
-                                    {formatMakeClientUpdateActionLabel(makeClientUpdateStatus, makeClientUpdateApplying)}
-                                </Button>
-                            </div>
-                        </section>
                             </TabsContent>
                         </Tabs>
                     </TabsContent>
@@ -2569,21 +2213,19 @@ export default function SettingsDialog({ open, projectId, standalone, onClose, o
                                 variant="outline"
                                 size="sm"
                                 onClick={onClose}
-                                disabled={loading || aiImageConfigTest.status === 'testing' || makeClientUpdateApplying || aiStrategyTemplateApplying}
+                                disabled={loading || aiImageConfigTest.status === 'testing' || aiStrategyTemplateApplying}
                             >
                                 取消
                             </Button>
-                            {activeTab === 'project' && projectSettingsSection === 'update' ? null : (
-                                <Button
-                                    type="button"
-                                    variant="brand"
-                                    size="sm"
-                                    onClick={handleSave}
-                                    disabled={loading || aiImageConfigTest.status === 'testing' || aiStrategyTemplateApplying}
-                                >
-                                    {loading ? '保存中...' : '保存'}
-                                </Button>
-                            )}
+                            <Button
+                                type="button"
+                                variant="brand"
+                                size="sm"
+                                onClick={handleSave}
+                                disabled={loading || aiImageConfigTest.status === 'testing' || aiStrategyTemplateApplying}
+                            >
+                                {loading ? '保存中...' : '保存'}
+                            </Button>
                         </div>
                     </SheetFooter>
                 </Tabs>

@@ -90,21 +90,15 @@ describe('IndexDialogs source', () => {
         expect(source).toContain('onOpenRemoteRepositorySettings={() => setRemoteRepositorySettingsOpen(true)}');
     });
 
-    it('passes make client update reminder and availability changes back to the page', () => {
+    it('does not pass make client update reminder state into settings', () => {
         const source = readIndexDialogsSource();
 
-        expect(source).toContain('makeClientUpdateReminderVisible: boolean;');
-        expect(source).toContain('onMakeClientUpdateReminderSeen: () => void;');
-        expect(source).toContain('onMakeClientUpdateAvailabilityChange: (status: MakeClientUpdateStatus | null) => void;');
+        expect(source).not.toContain('makeClientUpdateReminderVisible');
+        expect(source).not.toContain('onMakeClientUpdateReminderSeen');
+        expect(source).not.toContain('onMakeClientUpdateAvailabilityChange');
         expect(source).not.toContain('onOpenVersionCollaborationFromSettings');
-        expect(source).toContain('makeClientUpdateReminderVisible,');
-        expect(source).toContain('onMakeClientUpdateReminderSeen,');
         expect(source).toContain('remoteRepositorySettingsOpen,');
-        expect(source).toContain('makeClientUpdateReminderVisible={makeClientUpdateReminderVisible}');
-        expect(source).toContain('onMakeClientUpdateReminderSeen={onMakeClientUpdateReminderSeen}');
         expect(source).not.toContain('onOpenVersionCollaboration=');
-        expect(source).toContain('onMakeClientUpdateAvailabilityChange,');
-        expect(source).toContain('onMakeClientUpdateAvailabilityChange={onMakeClientUpdateAvailabilityChange}');
     });
 
     it('forwards the requested voice settings section into the existing settings dialog', () => {

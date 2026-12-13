@@ -17,9 +17,7 @@ import {
     Menu,
     MoreHorizontal,
     Globe,
-    Github,
     GitBranch,
-    Info,
     Moon,
     Pencil,
     Copy,
@@ -105,8 +103,6 @@ interface ContentPanelProps {
     projectTitle: string;
     activeProjectId: string | null;
     projectSetupRequired?: boolean;
-    makeClientUpdateAvailable?: boolean;
-    makeClientUpdateReminderVisible?: boolean;
     projects: ProjectListItem[];
     resourceWriteCapabilities: ResourceWriteCapabilities;
     onTitleChange: (title: string) => void | Promise<void>;
@@ -175,7 +171,7 @@ interface ContentPanelProps {
     handleCopyItemPath: (item: ItemData) => void;
     handleVersionManagement: (item: ItemData) => void;
     handleDeleteItem: (item: ItemData) => void;
-    onSettingsClick: (tab?: 'project' | 'update' | 'ai' | 'network') => void;
+    onSettingsClick: (tab?: 'project' | 'ai' | 'network') => void;
     onToggleTheme: () => void;
     selectedTheme: ThemeResourceItem | null;
     defaultThemeName?: string | null;
@@ -1744,8 +1740,6 @@ export default function ContentPanel({
     projectTitle,
     activeProjectId,
     projectSetupRequired,
-    makeClientUpdateAvailable,
-    makeClientUpdateReminderVisible,
     projects,
     resourceWriteCapabilities,
     onTitleChange,
@@ -1848,7 +1842,6 @@ export default function ContentPanel({
     const folderInputRef = useRef<HTMLInputElement>(null);
     const skipNextFolderBlurRef = useRef(false);
     const [pendingRenameFolderId, setPendingRenameFolderId] = useState<string | null>(null);
-    const [makeVersion, setMakeVersion] = useState<string | null>(null);
     const [isFileDropActive, setIsFileDropActive] = useState(false);
     const [isUploadingFiles, setIsUploadingFiles] = useState(false);
     const [documentPasteTargetFolder, setDocumentPasteTargetFolder] = useState<string | null>(null);
@@ -2097,9 +2090,9 @@ export default function ContentPanel({
 
     const handleSettingsMenuSelect = useCallback(() => {
         window.setTimeout(() => {
-            onSettingsClick(makeClientUpdateReminderVisible ? 'update' : 'project');
+            onSettingsClick('project');
         }, 0);
-    }, [makeClientUpdateReminderVisible, onSettingsClick]);
+    }, [onSettingsClick]);
     useEffect(() => {
         knownFolderIdsRef.current = new Set(collectFolderIds(tree));
     }, [tree]);
@@ -2131,23 +2124,6 @@ export default function ContentPanel({
         startFolderRename(targetNode.id, targetNode.title);
         setPendingRenameFolderId(null);
     }, [pendingRenameFolderId, tree]);
-
-    useEffect(() => {
-        let cancelled = false;
-        fetch('/api/version')
-            .then((res) => (res.ok ? res.json() : Promise.reject(new Error('Request failed'))))
-            .then((data) => {
-                if (cancelled) return;
-                setMakeVersion(typeof data?.version === 'string' ? data.version : null);
-            })
-            .catch(() => {
-                if (cancelled) return;
-                setMakeVersion(null);
-            });
-        return () => {
-            cancelled = true;
-        };
-    }, []);
 
     const itemLookup = useMemo(() => createSidebarTreeItemLookup(dataTab, items), [items, dataTab]);
 
@@ -3146,24 +3122,19 @@ export default function ContentPanel({
         <div className="flex flex-col h-full min-h-0 flex-1 bg-background text-[12px]">
             <div className="border-b border-border">
                 <div className="flex items-center justify-between p-2">
+                    {isImportPoolActive ? null : (
                     <TooltipProvider>
                         <DropdownMenu>
                             <DropdownMenuTrigger asChild>
-                                <Button variant="ghost" size="icon" className="relative h-7 w-7 shrink-0">
+                                <Button variant="ghost" size="icon" className="h-7 w-7 shrink-0">
                                     <Menu className="h-4 w-4" />
-                                    {makeClientUpdateReminderVisible ? (
-                                        <span aria-label="有项目更新" className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full bg-destructive" />
-                                    ) : null}
                                     <span className="sr-only">更多</span>
                                 </Button>
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="start" className="text-sm min-w-[132px]">
-                                <DropdownMenuItem className="relative h-7 gap-2 text-sm" onSelect={handleSettingsMenuSelect}>
+                                <DropdownMenuItem className="h-7 gap-2 text-sm" onSelect={handleSettingsMenuSelect}>
                                     <Settings className="h-3.5 w-3.5" />
                                     项目设置
-                                    {makeClientUpdateReminderVisible ? (
-                                        <span aria-label="有项目更新" className="ml-auto h-1.5 w-1.5 rounded-full bg-destructive" />
-                                    ) : null}
                                 </DropdownMenuItem>
                                 <DropdownMenuItem className="h-7 gap-2 text-sm" onSelect={() => onSettingsClick('ai')}>
                                     <Bot className="h-3.5 w-3.5" />
@@ -3177,32 +3148,10 @@ export default function ContentPanel({
                                     {isDarkMode ? <Sun className="h-3.5 w-3.5" /> : <Moon className="h-3.5 w-3.5" />}
                                     {isDarkMode ? '浅色模式' : '深色模式'}
                                 </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem
-                                    className="h-7 gap-2 text-sm"
-                                    onClick={() => window.open('https://axhub.im/', '_blank', 'noopener,noreferrer')}
-                                >
-                                    <Globe className="h-3.5 w-3.5" />
-                                    Axhub 官网
-                                </DropdownMenuItem>
-                                <DropdownMenuItem
-                                    className="h-7 gap-2 text-sm"
-                                    onClick={() => window.open('https://github.com/lintendo/Axhub-Make', '_blank', 'noopener,noreferrer')}
-                                >
-                                    <Github className="h-3.5 w-3.5" />
-                                    GitHub
-                                </DropdownMenuItem>
-                                <DropdownMenuSeparator />
-                                <DropdownMenuItem className="h-7 gap-2 text-sm opacity-80 pointer-events-none">
-                                    <Info className="h-3.5 w-3.5" />
-                                    <span className="flex w-full items-center justify-between gap-2">
-                                        <span>Axhub Make</span>
-                                        <span className="text-muted-foreground">{makeVersion ? `v${makeVersion}` : '-'}</span>
-                                    </span>
-                                </DropdownMenuItem>
                             </DropdownMenuContent>
                         </DropdownMenu>
                     </TooltipProvider>
+                    )}
 
                     <div className="flex items-center gap-1">
                         <TooltipProvider>

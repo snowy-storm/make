@@ -272,26 +272,18 @@ describe('IndexPage source', () => {
     expect(sidebarBuilderCall).toContain('projectSetupRequired: workspace.projectSetupRequired,');
   });
 
-  it('checks make client update status and passes update availability into the sidebar', () => {
+  it('does not check make client template updates or surface an update reminder', () => {
     const source = readFileSync(resolve(__dirname, './IndexPage.tsx'), 'utf8');
     const sidebarBuilderCall = source.slice(
       source.indexOf('const sidebarProps = useIndexPageSidebarPropsBuilder'),
       source.indexOf('const handleEnterSelectedPrototypePreview'),
     );
 
-    expect(source).toContain('const [makeClientUpdateAvailable, setMakeClientUpdateAvailable] = useState(false);');
-    expect(source).toContain('const [makeClientUpdateReminderVisible, setMakeClientUpdateReminderVisible] = useState(false);');
-    expect(source).toContain('buildMakeClientUpdateReminderDismissedKey');
-    expect(source).toContain('readMakeClientUpdateReminderDismissed');
-    expect(source).toContain('writeMakeClientUpdateReminderDismissed');
-    expect(source).toContain('apiService.getMakeClientUpdateStatus(activeProjectId)');
-    expect(source).toContain('setMakeClientUpdateAvailable(updateAvailable)');
-    expect(source).toContain('setMakeClientUpdateReminderVisible(updateAvailable && !readMakeClientUpdateReminderDismissed(activeProjectId, status.targetVersion))');
-    expect(source).toContain('setMakeClientUpdateReminderVisible(false);');
-    expect(source).toContain('setMakeClientUpdateAvailable(false);');
-    expect(source).toContain('handleMakeClientUpdateAvailabilityChange');
-    expect(sidebarBuilderCall).toContain('makeClientUpdateAvailable,');
-    expect(sidebarBuilderCall).toContain('makeClientUpdateReminderVisible,');
+    expect(source).not.toContain('makeClientUpdateAvailable');
+    expect(source).not.toContain('makeClientUpdateReminderVisible');
+    expect(source).not.toContain('getMakeClientUpdateStatus');
+    expect(sidebarBuilderCall).not.toContain('makeClientUpdateAvailable');
+    expect(sidebarBuilderCall).not.toContain('makeClientUpdateReminderVisible');
   });
 
   it('keeps assistant active resource calculation aligned with preview documents and templates', () => {

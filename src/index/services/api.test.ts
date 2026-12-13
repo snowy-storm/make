@@ -198,22 +198,13 @@ describe('apiService source', () => {
     expect(source).not.toContain("fetch('/api/config/availability')");
   });
 
-  it('exposes Make client update status and apply endpoints under the project route', () => {
+  it('does not expose Make client template update endpoints', () => {
     const source = readFileSync(resolve(__dirname, './api.ts'), 'utf8');
 
-    expect(source).toContain('export interface MakeClientUpdateStatus');
-    expect(source).toContain('releaseNotes?: string;');
-    expect(source).toContain("metadataSource: 'online' | 'bundled';");
-    expect(source).toContain('metadataError?: string;');
-    expect(source).toContain('export interface MakeClientUpdatePostUpdateWarning');
-    expect(source).toContain('export interface MakeClientUpdateApplyResult');
-    expect(source).toContain('postUpdateWarning?: MakeClientUpdatePostUpdateWarning;');
-    expect(source).toContain('async getMakeClientUpdateStatus(projectId: string): Promise<MakeClientUpdateStatus>');
-    expect(source).toContain('async applyMakeClientUpdate(projectId: string): Promise<MakeClientUpdateApplyResult>');
-    expect(source).toContain('const encodedProjectId = encodeURIComponent(projectId);');
-    expect(source).toContain("fetch(`/api/projects/${encodedProjectId}/make-client/update/status`, { cache: 'no-store' })");
-    expect(source).toContain("fetch(`/api/projects/${encodedProjectId}/make-client/update/apply`, {");
-    expect(source).toContain("method: 'POST'");
+    expect(source).not.toContain('export interface MakeClientUpdateStatus');
+    expect(source).not.toContain('async getMakeClientUpdateStatus');
+    expect(source).not.toContain('async applyMakeClientUpdate');
+    expect(source).not.toContain('/make-client/update/');
   });
 
   it('keeps placeholder creation without exposing the obsolete waiting-generation transition', () => {

@@ -8,7 +8,6 @@ import type {
     CloudPublishingConfigResponse,
     LanHtmlPublishResponse,
     LanRealtimePublishResponse,
-    MakeClientUpdateStatus,
     ReviewResult,
 } from '../../services/api';
 import type { CloudPublishTarget } from '../../services/api';
@@ -145,9 +144,6 @@ interface IndexDialogsProps {
     setSettingsDialogOpen: (open: boolean) => void;
     setAiSettingsDialogOpen: (open: boolean) => void;
     setNetworkSettingsDialogOpen: (open: boolean) => void;
-    makeClientUpdateReminderVisible: boolean;
-    onMakeClientUpdateReminderSeen: () => void;
-    onMakeClientUpdateAvailabilityChange: (status: MakeClientUpdateStatus | null) => void;
     remoteRepositorySettingsOpen: boolean;
     setRemoteRepositorySettingsOpen: (open: boolean) => void;
     onSettingsSaved: () => void;
@@ -187,9 +183,6 @@ export default function IndexDialogs({
     setSettingsDialogOpen,
     setAiSettingsDialogOpen,
     setNetworkSettingsDialogOpen,
-    makeClientUpdateReminderVisible,
-    onMakeClientUpdateReminderSeen,
-    onMakeClientUpdateAvailabilityChange,
     remoteRepositorySettingsOpen,
     setRemoteRepositorySettingsOpen,
     onSettingsSaved,
@@ -464,11 +457,8 @@ export default function IndexDialogs({
                         initialAcpFailureMessage={settingsDialogAIContext?.failureMessage}
                         initialVoiceSection={settingsDialogAIContext?.voiceSection}
                         conversationUiEnabled={conversationUiEnabled}
-                        makeClientUpdateReminderVisible={makeClientUpdateReminderVisible}
-                        onMakeClientUpdateReminderSeen={onMakeClientUpdateReminderSeen}
                         onClose={() => setSettingsDialogOpen(false)}
                         onSaved={onSettingsSaved}
-                        onMakeClientUpdateAvailabilityChange={onMakeClientUpdateAvailabilityChange}
                         excalidrawPropertyPanelMode={excalidrawPropertyPanelMode}
                         onExcalidrawPropertyPanelModeChange={setExcalidrawPropertyPanelMode}
                         excalidrawPropertyPanelPosition={excalidrawPropertyPanelPosition}

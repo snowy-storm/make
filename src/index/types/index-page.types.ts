@@ -187,8 +187,6 @@ export interface NewSidebarState {
     projectTitle: string;
     activeProjectId: string | null;
     projectSetupRequired?: boolean;
-    makeClientUpdateAvailable?: boolean;
-    makeClientUpdateReminderVisible?: boolean;
     projects: ProjectListItem[];
     resourceWriteCapabilities: ResourceWriteCapabilities;
     localExportCapabilities: LocalExportCapabilities;
@@ -245,7 +243,7 @@ export interface NewSidebarActions {
     handleDeleteCanvasItem: (item: ItemData) => void | Promise<void>;
     handleCopyCanvasPath: (item: ItemData) => void | Promise<void>;
     onCreateFolder: (tab: SidebarTreeTab) => Promise<{ createdFolderId: string } | null>;
-    onSettingsClick: (tab?: 'project' | 'update' | 'ai' | 'network') => void;
+    onSettingsClick: (tab?: 'project' | 'ai' | 'network') => void;
     onToggleTheme: () => void;
     onTitleChange: (title: string) => void | Promise<void>;
     onProjectSwitch: (projectId: string) => void | Promise<void>;

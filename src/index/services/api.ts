@@ -62,74 +62,6 @@ export interface GetAgentVersionsOptions {
     agent?: AcpProviderKey;
 }
 
-export interface MakeClientUpdateBlockedReason {
-    code: string;
-    message: string;
-}
-
-export interface MakeClientUpdateBackupRecord {
-    backupRoot: string;
-    backupZipPath: string;
-    manifestPath: string;
-    currentVersion: string;
-    targetVersion: string;
-    createdAt: string;
-    completedAt: string;
-    plannedFilesCount: number;
-    writtenFilesCount: number;
-    restoreAvailable: boolean;
-    zipAvailable: boolean;
-}
-
-export interface MakeClientUpdateStatus {
-    projectId: string;
-    projectRoot: string;
-    currentVersion: string;
-    targetVersion: string;
-    releaseNotes?: string;
-    metadataSource: 'online' | 'bundled';
-    metadataError?: string;
-    updateAvailable: boolean;
-    canApply: boolean;
-    backupPolicy: 'zip-before-overwrite';
-    lastBackup: MakeClientUpdateBackupRecord | null;
-    template: {
-        version: string;
-        sources: Array<{
-            id: string;
-            url: string;
-            markerRepository: string;
-            templateVersion?: string;
-        }>;
-    };
-    blockedReasons: MakeClientUpdateBlockedReason[];
-}
-
-export interface MakeClientUpdatePostUpdateWarning {
-    error: string;
-    code: string;
-    phase?: string;
-    details?: Record<string, unknown>;
-}
-
-export interface MakeClientUpdateApplyResult {
-    success: true;
-    projectId: string;
-    projectRoot: string;
-    currentVersion: string;
-    targetVersion: string;
-    backupRoot: string;
-    backupZipPath: string;
-    manifestPath: string;
-    backupRecord: MakeClientUpdateBackupRecord;
-    plannedFiles: string[];
-    writtenFiles: string[];
-    templateUrl: string;
-    installMethod: 'npm' | 'pnpm' | 'skipped';
-    metadataSynced: boolean;
-    postUpdateWarning?: MakeClientUpdatePostUpdateWarning;
-}
-
 export type GitWorkspacePromptScene =
     | 'create-remote'
     | 'auth-failed'
@@ -1499,30 +1431,6 @@ export const apiService = {
             throw new Error('检测本地 AI 版本失败');
         }
         return response.json();
-    },
-
-    async getMakeClientUpdateStatus(projectId: string): Promise<MakeClientUpdateStatus> {
-        const encodedProjectId = encodeURIComponent(projectId);
-        const response = await fetch(`/api/projects/${encodedProjectId}/make-client/update/status`, { cache: 'no-store' });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) {
-            throw new Error(result?.error || '检测项目更新失败');
-        }
-        return result;
-    },
-
-    async applyMakeClientUpdate(projectId: string): Promise<MakeClientUpdateApplyResult> {
-        const encodedProjectId = encodeURIComponent(projectId);
-        const response = await fetch(`/api/projects/${encodedProjectId}/make-client/update/apply`, {
-            method: 'POST',
-        });
-        const result = await response.json().catch(() => ({}));
-        if (!response.ok) {
-            const error = new Error(result?.error || '项目更新失败') as Error & Record<string, unknown>;
-            Object.assign(error, result);
-            throw error;
-        }
-        return result;
     },
 
     async getGitWorkspaceStatus(options: {

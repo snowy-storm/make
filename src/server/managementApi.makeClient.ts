@@ -9,12 +9,10 @@ import {
 import { readJsonBody, sendJson } from './http.ts';
 import type { ManagementApiOptions } from './managementApi.ts';
 import {
-  applyMakeClientUpdate,
   cloneMakeClientProject,
   copyMakeClientProject,
   createBlankMakeClientProject,
   ensureMakeClientDevServer,
-  getMakeClientUpdateStatus,
   getMakeClientDevStatus,
   makeClientErrorPayload,
   suggestMakeClientFolderName,
@@ -272,31 +270,6 @@ export function handleMakeClientProjectApi(
         sourceProjectRoot: project.root,
       }), { status: Number(error?.status || 500) });
     });
-    return true;
-  }
-
-  if (rest === 'make-client/update/status' && req.method === 'GET') {
-    getMakeClientUpdateStatus(projectId, project.root)
-      .then((status) => sendJson(res, status))
-      .catch((error: any) => {
-        sendJson(res, makeClientErrorPayload(error, {
-          projectId,
-          projectRoot: project.root,
-        }), { status: Number(error?.status || 500) });
-      });
-    return true;
-  }
-
-  if (rest === 'make-client/update/apply' && req.method === 'POST') {
-    applyMakeClientUpdate(projectId, project.root)
-      .then((result) => sendJson(res, result))
-      .catch((error: any) => {
-        sendJson(res, makeClientErrorPayload(error, {
-          projectId,
-          projectRoot: project.root,
-          ...(error?.updateContext && typeof error.updateContext === 'object' ? error.updateContext : {}),
-        }), { status: Number(error?.status || 500) });
-      });
     return true;
   }
 

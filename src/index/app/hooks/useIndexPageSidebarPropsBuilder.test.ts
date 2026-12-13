@@ -530,17 +530,9 @@ describe('useIndexPageSidebarPropsBuilder', () => {
     }));
 
     props.actions.onSettingsClick();
-    props.actions.onSettingsClick('update');
+    props.actions.onSettingsClick('project');
 
     expect(openSettingsDialog).toHaveBeenNthCalledWith(1, 'project');
-    expect(openSettingsDialog).toHaveBeenNthCalledWith(2, 'update');
-  });
-
-  it('passes make client update availability into sidebar state', () => {
-    const props = useIndexPageSidebarPropsBuilder(createBuilderParams({
-      state: { makeClientUpdateAvailable: true } as any,
-    }));
-
-    expect(props.state.makeClientUpdateAvailable).toBe(true);
+    expect(openSettingsDialog).toHaveBeenNthCalledWith(2, 'project');
   });
 });
