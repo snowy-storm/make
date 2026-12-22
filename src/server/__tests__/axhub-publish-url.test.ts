@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../exportHtmlArchive.ts', () => ({
   buildExportHtmlStaticFiles: vi.fn(),
+  buildExportHtmlProjectSiteFiles: vi.fn(),
 }));
 
 vi.mock('../http.ts', () => ({
@@ -79,6 +80,49 @@ describe('Axhub publish URL normalization', () => {
         body: Buffer.alloc(0),
       },
     ])).toThrow('Axhub 发布核心文件为空：index.js');
+  });
+
+  it('hashes nested page entry scripts independently for multi-page project sites', () => {
+    const files = normalizeFilesForAxhub([
+      {
+        path: 'index.html',
+        contentType: 'text/html; charset=utf-8',
+        body: Buffer.from('<a href="./home/">home</a>', 'utf8'),
+      },
+      {
+        path: 'home/index.html',
+        contentType: 'text/html; charset=utf-8',
+        body: Buffer.from("await loadEntryScript('./index.js');", 'utf8'),
+      },
+      {
+        path: 'home/index.js',
+        contentType: 'application/javascript; charset=utf-8',
+        body: Buffer.from('var UserComponent = function Home(){};', 'utf8'),
+      },
+      {
+        path: 'settings/index.html',
+        contentType: 'text/html; charset=utf-8',
+        body: Buffer.from("await loadEntryScript('./index.js');", 'utf8'),
+      },
+      {
+        path: 'settings/index.js',
+        contentType: 'application/javascript; charset=utf-8',
+        body: Buffer.from('var UserComponent = function Settings(){};', 'utf8'),
+      },
+    ]);
+
+    const paths = files.map((file) => file.path).sort();
+    const homeEntry = paths.find((filePath) => /^home\/index\.[a-f0-9]{8}\.js$/u.test(filePath)) || '';
+    const settingsEntry = paths.find((filePath) => /^settings\/index\.[a-f0-9]{8}\.js$/u.test(filePath)) || '';
+
+    expect(homeEntry).toBeTruthy();
+    expect(settingsEntry).toBeTruthy();
+    expect(homeEntry).not.toBe(settingsEntry);
+    expect(paths).toEqual(expect.arrayContaining(['index.html', 'home/index.html', 'settings/index.html', homeEntry, settingsEntry]));
+    expect(paths).not.toContain('home/index.js');
+    expect(paths).not.toContain('settings/index.js');
+    expect(files.find((file) => file.path === 'home/index.html')?.body.toString('utf8')).toBe(`await loadEntryScript('./${homeEntry.split('/').pop()}');`);
+    expect(files.find((file) => file.path === 'settings/index.html')?.body.toString('utf8')).toBe(`await loadEntryScript('./${settingsEntry.split('/').pop()}');`);
   });
 
   it('converts Axhub-hosted relative publish URLs into absolute Axhub URLs', () => {

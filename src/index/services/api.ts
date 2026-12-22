@@ -760,6 +760,8 @@ export interface AxhubHtmlProjectResponse {
 export interface AxhubPublishResponse {
     url: string;
     path: string;
+    pageCount?: number;
+    pageSlugs?: string[];
     project: {
         pid: number;
         name: string;

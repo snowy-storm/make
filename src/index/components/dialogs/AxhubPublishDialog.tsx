@@ -246,7 +246,8 @@ export default function AxhubPublishDialog({
                 path: targetPath,
                 projectId,
             });
-            toast.success('已发布到 Axhub', {
+            const pageCount = Number(result.pageCount || 0);
+            toast.success(pageCount > 0 ? `已发布到 Axhub（${pageCount} 个页面）` : '已发布到 Axhub', {
                 duration: Infinity,
                 description: (
                     <a href={result.url} target="_blank" rel="noreferrer" className="text-primary underline underline-offset-2">
@@ -417,6 +418,9 @@ export default function AxhubPublishDialog({
                                 </div>
                             ) : (
                                 <>
+                                    <div className="rounded-md border bg-muted/20 px-3 py-2 text-xs leading-5 text-muted-foreground">
+                                        会发布当前 Make 项目中全部已登记原型页面。打开后进入当前页，页面里的菜单可切换到其他已发布页面。
+                                    </div>
                                     <div className="grid shrink-0 rounded-md border bg-muted/20 p-3">
                                         <div className="flex gap-2">
                                             <Input

@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('../exportHtmlArchive.ts', () => ({
   buildExportHtmlStaticFiles: vi.fn(),
+  buildExportHtmlProjectSiteFiles: vi.fn(),
 }));
 
 vi.mock('../http.ts', () => ({

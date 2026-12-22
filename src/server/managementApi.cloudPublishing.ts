@@ -18,7 +18,8 @@ import { readJsonBody, sendJson } from './http.ts';
 import { runLocalCommand } from './localCommand.ts';
 import type { ManagementApiOptions } from './managementApi.ts';
 import { normalizeProjectResourcePath } from './managementApi.resourceLookup.ts';
-import { publishAxhubHtmlTarget } from './managementApi.axhub.ts';
+import { AxhubApiError } from './axhubAuthClient.ts';
+import { buildAxhubProjectPublishSite, publishAxhubHtmlTarget } from './managementApi.axhub.ts';
 import {
   createReviewSubmitInjectionOptions,
   resolvePrototypeIdForReviewSubmit,
@@ -1491,46 +1492,81 @@ export function handleCloudPublishingApi(
         }, { status: 400 });
         return;
       }
-      const sourceFile = handlers.resolveSourceFileFromMetadata(context, normalizedTargetPath);
-      if (!sourceFile) {
-        handlers.sendDisabledCapability(res, 424, {
-          error: 'Source metadata is required to publish this page',
-          code: 'SOURCE_METADATA_REQUIRED',
-          projectId: context.project.id,
-          projectRoot: context.project.root,
-          path: normalizedTargetPath,
-          sourceRequired: true,
-        });
-        return;
-      }
-
       const resource = handlers.findProjectResourceByPath(metadata, normalizedTargetPath);
       const identity = resourceIdentity(resource, normalizedTargetPath);
-      const reviewSubmitPrototypeId = resolvePrototypeIdForReviewSubmit({
-        resource,
-        targetPath: normalizedTargetPath,
-        sourceFile,
-      });
       const communicationStore = createProjectCommunicationStore(context.project.root);
       communicationStore.ensureDirectories();
       try {
-        const files = await buildExportHtmlStaticFiles({
-          projectRoot: context.project.root,
-          sourceFile,
-          entryName: stringValue(resource?.name) || path.basename(path.dirname(sourceFile)),
-          displayName: stringValue(resource?.title) || stringValue(resource?.name) || path.basename(path.dirname(sourceFile)),
-          group: normalizedTargetPath.replace(/^src\//u, '').split('/')[0] || 'prototypes',
-          includeSource: config.publishSettings?.includeSource === true,
-          mediaRoot: handlers.getDeclaredResourceWriteDir?.(context, 'media') || undefined,
-          reviewSubmit: target !== 'axhub' && reviewSubmitPrototypeId
-            ? createReviewSubmitInjectionOptions({
-              projectRoot: context.project.root,
+        let files: ExportHtmlStaticFile[];
+        let reviewSubmitPrototypeId: string | undefined;
+        let publishMetadata: Record<string, unknown> = {};
+
+        if (target === 'axhub') {
+          try {
+            const built = await buildAxhubProjectPublishSite({
+              context,
+              handlers,
+              targetPath: normalizedTargetPath,
+              includeSource: config.publishSettings?.includeSource === true,
+            });
+            files = built.files;
+            reviewSubmitPrototypeId = built.reviewContext?.prototypeId;
+            publishMetadata = {
+              pageCount: built.pageCount,
+              pageSlugs: built.pageSlugs,
+              scope: 'project',
+            };
+          } catch (error: any) {
+            if (error instanceof AxhubApiError && error.code === 'SOURCE_METADATA_REQUIRED') {
+              handlers.sendDisabledCapability(res, 424, {
+                error: error.message,
+                code: 'SOURCE_METADATA_REQUIRED',
+                projectId: context.project.id,
+                projectRoot: context.project.root,
+                path: normalizedTargetPath,
+                sourceRequired: true,
+              });
+              return;
+            }
+            throw error;
+          }
+        } else {
+          const sourceFile = handlers.resolveSourceFileFromMetadata(context, normalizedTargetPath);
+          if (!sourceFile) {
+            handlers.sendDisabledCapability(res, 424, {
+              error: 'Source metadata is required to publish this page',
+              code: 'SOURCE_METADATA_REQUIRED',
               projectId: context.project.id,
-              prototypeId: reviewSubmitPrototypeId,
-              makeOrigin: options.origin,
-            })
-            : undefined,
-        });
+              projectRoot: context.project.root,
+              path: normalizedTargetPath,
+              sourceRequired: true,
+            });
+            return;
+          }
+          reviewSubmitPrototypeId = resolvePrototypeIdForReviewSubmit({
+            resource,
+            targetPath: normalizedTargetPath,
+            sourceFile,
+          });
+          files = await buildExportHtmlStaticFiles({
+            projectRoot: context.project.root,
+            sourceFile,
+            entryName: stringValue(resource?.name) || path.basename(path.dirname(sourceFile)),
+            displayName: stringValue(resource?.title) || stringValue(resource?.name) || path.basename(path.dirname(sourceFile)),
+            group: normalizedTargetPath.replace(/^src\//u, '').split('/')[0] || 'prototypes',
+            includeSource: config.publishSettings?.includeSource === true,
+            mediaRoot: handlers.getDeclaredResourceWriteDir?.(context, 'media') || undefined,
+            reviewSubmit: reviewSubmitPrototypeId
+              ? createReviewSubmitInjectionOptions({
+                projectRoot: context.project.root,
+                projectId: context.project.id,
+                prototypeId: reviewSubmitPrototypeId,
+                makeOrigin: options.origin,
+              })
+              : undefined,
+          });
+        }
+
         const result = await publishTarget(target, config, files, context.project.root, handlers.commandExecutor, {
           managementOptions: options,
           axhubProjectId: Number(body?.axhubProjectId || body?.pid),
@@ -1543,8 +1579,8 @@ export function handleCloudPublishingApi(
         const deployedAt = new Date().toISOString();
         communicationStore.appendExportRecord({
           projectId: context.project.id,
-          resourceId: identity.resourceId,
-          resourceType: identity.resourceType,
+          resourceId: target === 'axhub' ? context.project.id : identity.resourceId,
+          resourceType: target === 'axhub' ? 'project' : identity.resourceType,
           operationType: `cloud.publish.${target}`,
           status: 'success',
           metadata: {
@@ -1552,10 +1588,11 @@ export function handleCloudPublishingApi(
             url,
             fileCount: files.length,
             prototypeId: reviewSubmitPrototypeId,
+            ...publishMetadata,
             ...(result.metadata || {}),
           },
         });
-        sendJson(res, { url, target, deployedAt });
+        sendJson(res, { url, target, deployedAt, ...publishMetadata });
       } catch (error: any) {
         communicationStore.appendExportRecord({
           projectId: context.project.id,

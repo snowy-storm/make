@@ -324,8 +324,29 @@ export interface ExportHtmlOptions {
   displayName: string;
   group: string;
   includeSource?: boolean;
+  includeMedia?: boolean;
   mediaRoot?: string;
+  mediaUrlPrefix?: string;
   reviewSubmit?: ExportHtmlReviewSubmitOptions;
+  runtimeGlobalScript?: string;
+}
+
+export interface ExportHtmlProjectPage {
+  id: string;
+  slug: string;
+  title: string;
+  sourceFile: string;
+  entryName: string;
+  group?: string;
+}
+
+export interface ExportHtmlProjectSiteOptions {
+  projectRoot: string;
+  projectName: string;
+  pages: ExportHtmlProjectPage[];
+  preferredPageId?: string;
+  includeSource?: boolean;
+  mediaRoot?: string;
 }
 
 export interface ExportHtmlReviewSubmitOptions {
@@ -509,7 +530,13 @@ function resolveMediaExportDir(projectRoot: string, mediaRoot?: string): string 
   return mediaDir;
 }
 
-function toOfflineMediaPath(mediaPath: string): string {
+function normalizeMediaUrlPrefix(mediaUrlPrefix?: string): string {
+  const value = String(mediaUrlPrefix || './media').trim() || './media';
+  return value.replace(/\/+$/u, '') || './media';
+}
+
+function toOfflineMediaPath(mediaPath: string, mediaUrlPrefix = './media'): string {
+  const prefix = normalizeMediaUrlPrefix(mediaUrlPrefix);
   const normalizedPath = mediaPath
     .replace(/\\/g, '/')
     .split('/')
@@ -522,17 +549,148 @@ function toOfflineMediaPath(mediaPath: string): string {
       }
     })
     .join('/');
-  return normalizedPath ? `./media/${normalizedPath}` : './media';
+  return normalizedPath ? `${prefix}/${normalizedPath}` : prefix;
 }
 
-function rewriteMediaUrlsForOffline(text: string): string {
+function rewriteMediaUrlsForOffline(text: string, mediaUrlPrefix = './media'): string {
   return text
     .replace(/(^|["'(\s=])\/api\/media\/file\/([^\s"'`)<>()]+)/gu, (_match, prefix: string, mediaPath: string) => (
-      `${prefix}${toOfflineMediaPath(mediaPath)}`
+      `${prefix}${toOfflineMediaPath(mediaPath, mediaUrlPrefix)}`
     ))
     .replace(/(^|["'(\s=])\/media\/([^\s"'`)<>()]+)/gu, (_match, prefix: string, mediaPath: string) => (
-      `${prefix}${toOfflineMediaPath(mediaPath)}`
+      `${prefix}${toOfflineMediaPath(mediaPath, mediaUrlPrefix)}`
     ));
+}
+
+function escapeHtmlText(value: string): string {
+  return String(value || '')
+    .replace(/&/gu, '&amp;')
+    .replace(/</gu, '&lt;')
+    .replace(/>/gu, '&gt;')
+    .replace(/"/gu, '&quot;')
+    .replace(/'/gu, '&#39;');
+}
+
+function encodePathSegment(value: string): string {
+  return String(value || '')
+    .split('/')
+    .filter(Boolean)
+    .map((segment) => encodeURIComponent(segment))
+    .join('/');
+}
+
+function generateProjectSiteIndexHtml(options: {
+  projectName: string;
+  pages: Array<{ slug: string; title: string; preferred?: boolean }>;
+}): string {
+  const title = escapeHtmlText(options.projectName || '原型项目');
+  const items = options.pages.map((page) => {
+    const href = `./${encodePathSegment(page.slug)}/index.html`;
+    const label = escapeHtmlText(page.title || page.slug);
+    const preferredMark = page.preferred ? ' data-preferred="true"' : '';
+    return `      <li${preferredMark}><a href="${href}">${label}</a></li>`;
+  }).join('\n');
+
+  return `<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${title}</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --page: #f8fafc;
+      --card: #ffffff;
+      --accent: #1677ff;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--page);
+      color: var(--text);
+      font: 14px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+    main {
+      width: min(720px, calc(100% - 32px));
+      margin: 48px auto;
+      padding: 28px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 22px;
+      line-height: 1.3;
+    }
+    p {
+      margin: 0 0 20px;
+      color: var(--muted);
+    }
+    ul {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: grid;
+      gap: 8px;
+    }
+    a {
+      display: block;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      color: inherit;
+      text-decoration: none;
+    }
+    a:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    li[data-preferred="true"] a {
+      border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+      background: color-mix(in srgb, var(--accent) 8%, white);
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>${title}</h1>
+    <p>本站包含 ${options.pages.length} 个原型页面</p>
+    <ul>
+${items}
+    </ul>
+  </main>
+</body>
+</html>`;
+}
+
+function prefixStaticFiles(files: ExportHtmlStaticFile[], directory: string): ExportHtmlStaticFile[] {
+  const prefix = String(directory || '')
+    .trim()
+    .replace(/\\/g, '/')
+    .replace(/^\/+|\/+$/gu, '');
+  if (!prefix) return files;
+  return files.map((file) => ({
+    ...file,
+    path: `${prefix}/${file.path}`.replace(/\/{2,}/gu, '/'),
+  }));
+}
+
+function collectProjectMediaFiles(projectRoot: string, mediaRoot?: string): ExportHtmlStaticFile[] {
+  const mediaDir = resolveMediaExportDir(projectRoot, mediaRoot);
+  return listFilesRecursive(mediaDir).map((relativePath) => {
+    const normalizedPath = relativePath.split(path.sep).join('/');
+    return toStaticFile(
+      `media/${normalizedPath}`,
+      getContentType(normalizedPath),
+      fs.readFileSync(path.join(mediaDir, relativePath)),
+    );
+  });
 }
 
 function createReviewSubmitScript(reviewSubmit: ExportHtmlReviewSubmitOptions): string {
@@ -546,11 +704,13 @@ function createReviewSubmitScript(reviewSubmit: ExportHtmlReviewSubmitOptions): 
 
 export async function buildExportHtmlStaticFiles(options: ExportHtmlOptions): Promise<ExportHtmlStaticFile[]> {
   const { projectRoot, sourceFile, displayName, entryName, group } = options;
+  const mediaUrlPrefix = normalizeMediaUrlPrefix(options.mediaUrlPrefix);
+  const includeMedia = options.includeMedia !== false;
   console.log(`\n📦 [导出 HTML] 开始构建: ${entryName}`);
 
   const buildResult = await buildOnDemand(projectRoot, sourceFile);
-  const jsCode = rewriteMediaUrlsForOffline(buildResult.jsCode || '');
-  const builtCssText = rewriteMediaUrlsForOffline(buildResult.cssText || '');
+  const jsCode = rewriteMediaUrlsForOffline(buildResult.jsCode || '', mediaUrlPrefix);
+  const builtCssText = rewriteMediaUrlsForOffline(buildResult.cssText || '', mediaUrlPrefix);
   console.log(`[导出 HTML] 构建完成，JS ${jsCode.length} bytes, CSS ${builtCssText.length} bytes`);
 
   const reactUmdPath = resolveNodeModuleFile(projectRoot, path.join('react', 'umd', OFFLINE_REACT_FILE));
@@ -565,6 +725,7 @@ export async function buildExportHtmlStaticFiles(options: ExportHtmlOptions): Pr
     shouldInjectAnnotationSourceReference
       ? 'window.__AXHUB_ANNOTATION_SOURCE_REFERENCE__={root:"source",manifest:"source/manifest.json"};'
       : '',
+    String(options.runtimeGlobalScript || '').trim(),
   ].filter(Boolean).join('\n');
 
   const htmlContent = generateOfflineHtml({
@@ -591,15 +752,145 @@ export async function buildExportHtmlStaticFiles(options: ExportHtmlOptions): Pr
   }
   files.push(...extractedCss.files);
 
-  const mediaDir = resolveMediaExportDir(projectRoot, options.mediaRoot);
-  for (const relativePath of listFilesRecursive(mediaDir)) {
-    const normalizedPath = relativePath.split(path.sep).join('/');
-    files.push(toStaticFile(`media/${normalizedPath}`, getContentType(normalizedPath), fs.readFileSync(path.join(mediaDir, relativePath))));
+  if (includeMedia) {
+    files.push(...collectProjectMediaFiles(projectRoot, options.mediaRoot));
   }
   if (options.includeSource === true) {
     files.push(...collectSourceStaticFiles(projectRoot, sourceFile));
   }
 
+  return files;
+}
+
+function resolvePublishedPageHref(options: {
+  page: ExportHtmlProjectPage;
+  preferredPage: ExportHtmlProjectPage;
+  currentPage: ExportHtmlProjectPage;
+  currentIsRoot: boolean;
+}): string {
+  if (options.page.id === options.preferredPage.id) {
+    return options.currentIsRoot ? './index.html' : '../index.html';
+  }
+  const encodedSlug = encodePathSegment(options.page.slug);
+  if (options.currentIsRoot) {
+    return `./${encodedSlug}/index.html`;
+  }
+  if (options.page.slug === options.currentPage.slug) {
+    return './index.html';
+  }
+  return `../${encodedSlug}/index.html`;
+}
+
+function createPublishedPageMapScript(options: {
+  pages: ExportHtmlProjectPage[];
+  preferredPage: ExportHtmlProjectPage;
+  currentPage: ExportHtmlProjectPage;
+  currentIsRoot: boolean;
+}): string {
+  const pages: Record<string, string> = {};
+  for (const page of options.pages) {
+    const href = resolvePublishedPageHref({
+      page,
+      preferredPage: options.preferredPage,
+      currentPage: options.currentPage,
+      currentIsRoot: options.currentIsRoot,
+    });
+    pages[page.id] = href;
+    if (page.slug && page.slug !== page.id) {
+      pages[page.slug] = href;
+    }
+  }
+  return [
+    `window.__AXHUB_MAKE_PAGE_ID__=${JSON.stringify(options.currentPage.id)};`,
+    `window.__AXHUB_MAKE_PAGES__=${JSON.stringify(pages)};`,
+  ].join('');
+}
+
+async function buildPublishedProjectPageFiles(options: {
+  projectRoot: string;
+  page: ExportHtmlProjectPage;
+  pages: ExportHtmlProjectPage[];
+  preferredPage: ExportHtmlProjectPage;
+  includeSource?: boolean;
+  mediaRoot?: string;
+  currentIsRoot: boolean;
+}): Promise<ExportHtmlStaticFile[]> {
+  return buildExportHtmlStaticFiles({
+    projectRoot: options.projectRoot,
+    sourceFile: options.page.sourceFile,
+    entryName: options.page.entryName || options.page.slug,
+    displayName: options.page.title || options.page.entryName || options.page.slug,
+    group: options.page.group || 'prototypes',
+    includeSource: options.includeSource === true,
+    includeMedia: false,
+    mediaRoot: options.mediaRoot,
+    mediaUrlPrefix: options.currentIsRoot ? './media' : '../media',
+    runtimeGlobalScript: createPublishedPageMapScript({
+      pages: options.pages,
+      preferredPage: options.preferredPage,
+      currentPage: options.page,
+      currentIsRoot: options.currentIsRoot,
+    }),
+  });
+}
+
+export async function buildExportHtmlProjectSiteFiles(
+  options: ExportHtmlProjectSiteOptions,
+): Promise<ExportHtmlStaticFile[]> {
+  const pages = Array.isArray(options.pages) ? options.pages.filter((page) => page?.sourceFile && page?.slug) : [];
+  if (pages.length === 0) {
+    throw new Error('项目中没有可发布的原型页面');
+  }
+
+  console.log(`\n📦 [导出 HTML 项目站] 开始构建 ${pages.length} 个页面: ${options.projectName}`);
+  const files: ExportHtmlStaticFile[] = [];
+  const preferredId = String(options.preferredPageId || '').trim();
+  const orderedPages = preferredId
+    ? [
+      ...pages.filter((page) => page.id === preferredId),
+      ...pages.filter((page) => page.id !== preferredId),
+    ]
+    : pages;
+  const preferredPage = orderedPages[0];
+
+  files.push(...await buildPublishedProjectPageFiles({
+    projectRoot: options.projectRoot,
+    page: preferredPage,
+    pages: orderedPages,
+    preferredPage,
+    includeSource: options.includeSource,
+    mediaRoot: options.mediaRoot,
+    currentIsRoot: true,
+  }));
+
+  for (const page of orderedPages) {
+    const pageFiles = await buildPublishedProjectPageFiles({
+      projectRoot: options.projectRoot,
+      page,
+      pages: orderedPages,
+      preferredPage,
+      includeSource: options.includeSource,
+      mediaRoot: options.mediaRoot,
+      currentIsRoot: false,
+    });
+    files.push(...prefixStaticFiles(pageFiles, page.slug));
+  }
+
+  files.push(...collectProjectMediaFiles(options.projectRoot, options.mediaRoot));
+  files.push(toStaticFile(
+    'pages.html',
+    'text/html; charset=utf-8',
+    generateProjectSiteIndexHtml({
+      projectName: options.projectName,
+      pages: orderedPages.map((page) => ({
+        slug: page.slug,
+        title: page.title || page.entryName || page.slug,
+        preferred: page.id === preferredPage.id,
+      })),
+    }),
+  ));
+
+  console.log(`[导出 HTML 项目站] ✅ 完成，共 ${files.length} 个文件`);
   return files;
 }
 

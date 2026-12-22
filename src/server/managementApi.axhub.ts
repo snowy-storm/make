@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import crypto from 'node:crypto';
 import path from 'node:path';
 
-import { buildExportHtmlStaticFiles } from './exportHtmlArchive.ts';
+import { buildExportHtmlProjectSiteFiles } from './exportHtmlArchive.ts';
 import { getRequestUrl, readJsonBody, sendJson, sendText } from './http.ts';
 import type { ManagementApiOptions } from './managementApi.ts';
 import { normalizeProjectResourcePath } from './managementApi.resourceLookup.ts';
@@ -17,7 +17,7 @@ import {
   type AxhubPublishFile,
   type AxhubPublishResponse,
 } from './axhubAuthClient.ts';
-import { createProjectCommunicationStore, type ProjectMetadata } from './projectCore/index.ts';
+import { createProjectCommunicationStore, type ProjectMetadata, type PrototypeResource } from './projectCore/index.ts';
 
 interface AxhubPublishContext {
   project: {
@@ -78,17 +78,33 @@ function createAxhubContentHash(body: Buffer): string {
   return crypto.createHash('sha256').update(body).digest('hex').slice(0, 8);
 }
 
-const AXHUB_CORE_PUBLISH_FILE_PATHS = new Set([
-  'index.html',
-  'index.js',
-]);
-
 function isEmptyAxhubPublishFile(file: { body: Buffer }): boolean {
   return file.body.length <= 0;
 }
 
+function normalizePublishPath(filePath: string): string {
+  return String(filePath || '').split(path.sep).join('/').replace(/^\/+/u, '');
+}
+
+function publishPathDirname(filePath: string): string {
+  const normalized = normalizePublishPath(filePath);
+  const index = normalized.lastIndexOf('/');
+  return index === -1 ? '.' : normalized.slice(0, index);
+}
+
+function publishPathBasename(filePath: string): string {
+  const normalized = normalizePublishPath(filePath);
+  const index = normalized.lastIndexOf('/');
+  return index === -1 ? normalized : normalized.slice(index + 1);
+}
+
+function joinPublishPath(directory: string, fileName: string): string {
+  return directory === '.' ? fileName : `${directory}/${fileName}`;
+}
+
 function isAxhubCorePublishFilePath(filePath: string): boolean {
-  return AXHUB_CORE_PUBLISH_FILE_PATHS.has(filePath.split(path.sep).join('/'));
+  const baseName = publishPathBasename(filePath);
+  return baseName === 'index.html' || baseName === 'index.js';
 }
 
 function assertNonEmptyAxhubCoreFiles(files: Array<{ path: string; body: Buffer }>) {
@@ -106,20 +122,91 @@ function assertNonEmptyAxhubCoreFiles(files: Array<{ path: string; body: Buffer 
 
 export function normalizeFilesForAxhub(files: Array<{ path: string; contentType: string; body: Buffer }>): AxhubPublishFile[] {
   assertNonEmptyAxhubCoreFiles(files);
-  const indexJs = files.find((file) => file.path === 'index.js');
-  const hashedIndexJsPath = indexJs ? `index.${createAxhubContentHash(indexJs.body)}.js` : '';
 
-  return files.map((file) => ({
-    ...file,
-    path: file.path === 'index.js' && hashedIndexJsPath ? hashedIndexJsPath : file.path,
-    body: file.path === 'index.html' && hashedIndexJsPath
-      ? Buffer.from(file.body.toString('utf8').replace(/(['"])\.\/index\.js\1/gu, `$1./${hashedIndexJsPath}$1`), 'utf8')
-      : file.body,
-  })).filter((file) => !isEmptyAxhubPublishFile(file)).map((file) => ({
-    path: file.path,
+  const hashedIndexJsByDir = new Map<string, string>();
+  for (const file of files) {
+    if (publishPathBasename(file.path) !== 'index.js') {
+      continue;
+    }
+    hashedIndexJsByDir.set(
+      publishPathDirname(file.path),
+      `index.${createAxhubContentHash(file.body)}.js`,
+    );
+  }
+
+  return files.map((file) => {
+    const directory = publishPathDirname(file.path);
+    const baseName = publishPathBasename(file.path);
+    const hashedIndexJsName = hashedIndexJsByDir.get(directory) || '';
+    if (baseName === 'index.js' && hashedIndexJsName) {
+      return {
+        ...file,
+        path: joinPublishPath(directory, hashedIndexJsName),
+      };
+    }
+    if (baseName === 'index.html' && hashedIndexJsName) {
+      return {
+        ...file,
+        body: Buffer.from(
+          file.body.toString('utf8').replace(/(['"])\.\/index\.js\1/gu, `$1./${hashedIndexJsName}$1`),
+          'utf8',
+        ),
+      };
+    }
+    return file;
+  }).filter((file) => !isEmptyAxhubPublishFile(file)).map((file) => ({
+    path: normalizePublishPath(file.path),
     contentType: file.contentType,
     body: file.body,
   }));
+}
+
+function sanitizePublishSlug(value: string): string {
+  const normalized = String(value || '')
+    .trim()
+    .replace(/[\\/]+/gu, '-')
+    .replace(/\.\./gu, '')
+    .replace(/^\.+/gu, '')
+    .replace(/\.+$/gu, '');
+  return normalized || 'page';
+}
+
+function allocateUniquePublishSlug(rawSlug: string, used: Set<string>): string {
+  const base = sanitizePublishSlug(rawSlug);
+  if (!used.has(base)) {
+    used.add(base);
+    return base;
+  }
+  let index = 2;
+  while (used.has(`${base}-${index}`)) {
+    index += 1;
+  }
+  const next = `${base}-${index}`;
+  used.add(next);
+  return next;
+}
+
+function listPublishablePrototypes(metadata: ProjectMetadata | undefined): PrototypeResource[] {
+  const resources = Array.isArray(metadata?.resources?.prototypes) ? metadata.resources.prototypes : [];
+  if (resources.length === 0) {
+    return [];
+  }
+  const byId = new Map(resources.map((resource) => [resource.id, resource] as const));
+  const orderedIds = Array.isArray(metadata?.navigation?.prototypes) ? metadata.navigation.prototypes : [];
+  const ordered: PrototypeResource[] = [];
+  const seen = new Set<string>();
+  for (const id of orderedIds) {
+    const resource = byId.get(id);
+    if (!resource || seen.has(resource.id)) continue;
+    ordered.push(resource);
+    seen.add(resource.id);
+  }
+  for (const resource of resources) {
+    if (seen.has(resource.id)) continue;
+    ordered.push(resource);
+    seen.add(resource.id);
+  }
+  return ordered;
 }
 
 function resolveAxhubHostedUrl(rawUrl: string, onlineBaseUrl: string): string {
@@ -168,6 +255,109 @@ export async function publishAxhubHtmlTarget(params: {
   return normalizeAxhubPublishResultUrl(result, client.getActiveBaseUrl());
 }
 
+export async function buildAxhubProjectPublishSite(params: {
+  context: AxhubPublishContext;
+  handlers: Pick<
+    AxhubApiHandlers,
+    'resolveSourceFileFromMetadata' | 'findProjectResourceByPath' | 'getDeclaredResourceWriteDir' | 'readProjectConfig'
+  >;
+  targetPath?: string;
+  includeSource?: boolean;
+}) {
+  const metadata = params.context.metadata;
+  if (!metadata) {
+    throw new AxhubApiError('Source metadata is required to publish this project', {
+      status: 424,
+      code: 'SOURCE_METADATA_REQUIRED',
+      details: {
+        projectId: params.context.project.id,
+        projectRoot: params.context.project.root,
+        path: stringValue(params.targetPath),
+        sourceRequired: true,
+      },
+    });
+  }
+
+  const targetPath = stringValue(params.targetPath);
+  const normalizedTargetPath = targetPath
+    ? normalizeProjectResourcePath(metadata, targetPath)
+    : '';
+  const preferredResource = normalizedTargetPath
+    ? params.handlers.findProjectResourceByPath(metadata, normalizedTargetPath)
+    : undefined;
+  const preferredSourceFile = normalizedTargetPath
+    ? params.handlers.resolveSourceFileFromMetadata(params.context, normalizedTargetPath)
+    : null;
+  const reviewSubmitPrototypeId = preferredSourceFile
+    ? resolvePrototypeIdForReviewSubmit({
+      resource: preferredResource,
+      targetPath: normalizedTargetPath,
+      sourceFile: preferredSourceFile,
+    })
+    : undefined;
+
+  const usedSlugs = new Set<string>();
+  const pages = [];
+  for (const prototype of listPublishablePrototypes(metadata)) {
+    if (prototype.placeholder === true || prototype.previewDisabled === true) {
+      continue;
+    }
+    const prototypePath = normalizeProjectResourcePath(metadata, prototype.filePath || prototype.id || prototype.name);
+    const sourceFile = params.handlers.resolveSourceFileFromMetadata(params.context, prototypePath);
+    if (!sourceFile) {
+      console.warn(`[Axhub 发布] 跳过无源码原型: ${prototype.id}`);
+      continue;
+    }
+    const slug = allocateUniquePublishSlug(
+      stringValue(prototype.name) || stringValue(prototype.id) || path.basename(path.dirname(sourceFile)),
+      usedSlugs,
+    );
+    pages.push({
+      id: prototype.id,
+      slug,
+      title: stringValue(prototype.title) || stringValue(prototype.name) || slug,
+      sourceFile,
+      entryName: stringValue(prototype.name) || slug,
+      group: 'prototypes',
+    });
+  }
+
+  if (pages.length === 0) {
+    throw new AxhubApiError('项目中没有可发布的原型页面', {
+      status: 424,
+      code: 'SOURCE_METADATA_REQUIRED',
+      details: {
+        projectId: params.context.project.id,
+        projectRoot: params.context.project.root,
+        path: normalizedTargetPath,
+        sourceRequired: true,
+      },
+    });
+  }
+
+  const projectConfig = params.handlers.readProjectConfig(params.context.project.root);
+  const includeSource = params.includeSource === true
+    || projectConfig?.cloudPublishing?.publishSettings?.includeSource === true;
+  const files = await buildExportHtmlProjectSiteFiles({
+    projectRoot: params.context.project.root,
+    projectName: stringValue(metadata.project?.name) || stringValue(params.context.project.id) || '原型项目',
+    pages,
+    preferredPageId: reviewSubmitPrototypeId || preferredResource?.id,
+    includeSource,
+    mediaRoot: params.handlers.getDeclaredResourceWriteDir?.(params.context, 'media') || undefined,
+  });
+
+  return {
+    files,
+    normalizedTargetPath,
+    pageCount: pages.length,
+    pageSlugs: pages.map((page) => page.slug),
+    reviewContext: reviewSubmitPrototypeId
+      ? { projectId: params.context.project.id, prototypeId: reviewSubmitPrototypeId }
+      : undefined,
+  };
+}
+
 async function buildPublishFiles(params: {
   req: IncomingMessage;
   res: ServerResponse;
@@ -178,46 +368,32 @@ async function buildPublishFiles(params: {
   const targetPath = stringValue(params.body?.path);
   const context = params.handlers.resolveProjectContext(params.req, params.res, params.options, 'explicit-required', params.body);
   if (!context) return null;
-  const metadata = context.metadata;
-  const normalizedTargetPath = metadata
-    ? normalizeProjectResourcePath(metadata, targetPath)
-    : targetPath;
-  const sourceFile = params.handlers.resolveSourceFileFromMetadata(context, normalizedTargetPath);
-  if (!sourceFile) {
-    params.handlers.sendDisabledCapability(params.res, 424, {
-      error: 'Source metadata is required to publish this page',
-      code: 'SOURCE_METADATA_REQUIRED',
-      projectId: context.project.id,
-      projectRoot: context.project.root,
-      path: normalizedTargetPath,
-      sourceRequired: true,
+
+  try {
+    const built = await buildAxhubProjectPublishSite({
+      context,
+      handlers: params.handlers,
+      targetPath,
     });
-    return null;
+    return {
+      ...built,
+      context,
+    };
+  } catch (error: any) {
+    if (error instanceof AxhubApiError && error.code === 'SOURCE_METADATA_REQUIRED') {
+      const details = (error.details && typeof error.details === 'object') ? error.details as Record<string, unknown> : {};
+      params.handlers.sendDisabledCapability(params.res, 424, {
+        error: error.message,
+        code: 'SOURCE_METADATA_REQUIRED',
+        projectId: stringValue(details.projectId) || context.project.id,
+        projectRoot: stringValue(details.projectRoot) || context.project.root,
+        path: stringValue(details.path) || targetPath,
+        sourceRequired: true,
+      });
+      return null;
+    }
+    throw error;
   }
-  const projectConfig = params.handlers.readProjectConfig(context.project.root);
-  const resource = params.handlers.findProjectResourceByPath(metadata, normalizedTargetPath);
-  const reviewSubmitPrototypeId = resolvePrototypeIdForReviewSubmit({
-    resource,
-    targetPath: normalizedTargetPath,
-    sourceFile,
-  });
-  const files = await buildExportHtmlStaticFiles({
-    projectRoot: context.project.root,
-    sourceFile,
-    entryName: stringValue(resource?.name) || path.basename(path.dirname(sourceFile)),
-    displayName: stringValue(resource?.title) || stringValue(resource?.name) || path.basename(path.dirname(sourceFile)),
-    group: normalizedTargetPath.replace(/^src\//u, '').split('/')[0] || 'prototypes',
-    includeSource: projectConfig?.cloudPublishing?.publishSettings?.includeSource === true,
-    mediaRoot: params.handlers.getDeclaredResourceWriteDir?.(context, 'media') || undefined,
-  });
-  return {
-    files,
-    normalizedTargetPath,
-    context,
-    reviewContext: reviewSubmitPrototypeId
-      ? { projectId: context.project.id, prototypeId: reviewSubmitPrototypeId }
-      : undefined,
-  };
 }
 
 export function handleAxhubApi(
@@ -380,8 +556,8 @@ export function handleAxhubApi(
         communicationStore.ensureDirectories();
         communicationStore.appendExportRecord({
           projectId: built.context.project.id,
-          resourceId: built.reviewContext?.prototypeId || built.normalizedTargetPath,
-          resourceType: built.reviewContext ? 'prototype' : 'resource',
+          resourceId: built.context.project.id,
+          resourceType: 'project',
           operationType: 'cloud.publish.axhub',
           status: 'success',
           timestamp: result.generateTime,
@@ -392,12 +568,17 @@ export function handleAxhubApi(
             axhubProjectPath: result.path,
             htmlUsedSpace: result.htmlUsedSpace,
             prototypeId: built.reviewContext?.prototypeId,
+            pageCount: built.pageCount,
+            pageSlugs: built.pageSlugs,
+            scope: 'project',
           },
         });
         sendJson(res, {
           url: result.url,
           project: result,
           path: built.normalizedTargetPath,
+          pageCount: built.pageCount,
+          pageSlugs: built.pageSlugs,
         });
       })
       .catch((error) => sendError(res, error, '发布到 Axhub 失败'));

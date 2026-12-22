@@ -52,11 +52,14 @@ describe('Axhub publish source contracts', () => {
     expect(source).toContain("pathname === '/api/axhub/html-projects'");
     expect(source).toContain("pathname === '/api/axhub/publish'");
     expect(source).toContain('onlineBaseUrl: options.axhubOnlineBaseUrl');
-    expect(source).toContain('buildExportHtmlStaticFiles');
+    expect(source).toContain('buildExportHtmlProjectSiteFiles');
+    expect(source).toContain('buildAxhubProjectPublishSite');
     expect(source).toContain('createProjectCommunicationStore');
     expect(source).toContain("operationType: 'cloud.publish.axhub'");
     expect(source).toContain('axhubProjectId: result.pid');
     expect(source).toContain('prototypeId: built.reviewContext?.prototypeId');
+    expect(source).toContain("scope: 'project'");
+    expect(source).toContain('pageCount: built.pageCount');
     expect(source).not.toContain('writePrototypeReviewAxhubBinding');
     expect(source).toContain('reviewContext: reviewSubmitPrototypeId');
     expect(source).toContain('client.publishHtmlProject(pid, normalizeFilesForAxhub(built.files), built.reviewContext)');
@@ -79,7 +82,8 @@ describe('Axhub publish source contracts', () => {
     expect(axhubSource).toContain('const rawResult = await client.publishHtmlProject(pid, normalizeFilesForAxhub(built.files), built.reviewContext);');
     expect(axhubSource).toContain('const result = normalizeAxhubPublishResultUrl(rawResult, client.getActiveBaseUrl());');
     expect(cloudPublishingSource).toContain('const result = await publishAxhubHtmlTarget({');
-    expect(cloudPublishingSource).toContain("target !== 'axhub'");
+    expect(cloudPublishingSource).toContain("if (target === 'axhub') {");
+    expect(cloudPublishingSource).toContain('buildAxhubProjectPublishSite');
     expect(cloudPublishingSource).toContain('prototypeId: reviewSubmitPrototypeId');
     expect(cloudPublishingSource).not.toContain('writePrototypeReviewAxhubBinding');
   });
@@ -108,10 +112,12 @@ describe('Axhub publish source contracts', () => {
     expect(source).toContain('apiService.getAxhubHtmlProjects()');
     expect(source).toContain('const isPlus = status?.me?.isPlus === true;');
     expect(source).toContain('目前只有 Plus 会员支持创建和发布 HTML 项目。');
+    expect(source).toContain('会发布当前 Make 项目中全部已登记原型页面。打开后进入当前页，页面里的菜单可切换到其他已发布页面。');
     expect(source).toContain("toast.error('目前只有 Plus 会员支持创建 HTML 项目')");
     expect(source).toContain("toast.error('目前只有 Plus 会员支持发布 HTML 项目')");
     expect(source).toContain('apiService.createAxhubHtmlProject(name)');
     expect(source).toContain('apiService.publishAxhubHtmlProject({');
+    expect(source).toContain('result.pageCount');
     expect(source).toContain('function buildProjectPreviewUrl');
     expect(source).toContain("return `${normalizedBase}/html/${encodeURIComponent(String(project.path || ''))}/`;");
     expect(source).toContain('function buildEnterpriseProjectPreviewUrl');
