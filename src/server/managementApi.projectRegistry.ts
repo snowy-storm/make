@@ -514,7 +514,7 @@ interface ProjectRegistryApiHandlers {
       root: string;
       metadataPath: string;
     },
-  ) => RegisteredProject;
+  ) => { project: RegisteredProject; created: boolean };
   toProjectEntry: (project: RegisteredProject) => RegisteredProject;
   toProjectIdentity: (project: RegisteredProject) => { id: string; name: string };
   updateRegisteredProjectTitle: (options: ManagementApiOptions, project: RegisteredProject, title: string) => RegisteredProject;

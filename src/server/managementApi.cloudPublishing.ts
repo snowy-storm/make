@@ -51,6 +51,7 @@ interface CloudPublishingHandlers {
   resolveSourceFileFromMetadata: (context: CloudPublishingContext, targetPath: string) => string | null;
   findProjectResourceByPath: (metadata: unknown, targetPath: string) => any;
   getDeclaredResourceWriteDir?: (context: CloudPublishingContext, type: 'media') => string | null;
+  readProjectConfig: (projectRoot: string) => any;
   getServerConfigStoreForRequest: (options: ManagementApiOptions) => {
     getConfig: (params: { activeProjectRoot: string }) => { cloudPublishing: CloudPublishingConfig };
     saveConfig: (config: { cloudPublishing?: CloudPublishingConfig }) => { cloudPublishing: CloudPublishingConfig };

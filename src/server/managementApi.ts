@@ -292,14 +292,13 @@ function addOrUpdateRegistryProjectByRoot(
     root: string;
     metadataPath: string;
   },
-): RegisteredProject {
+): { project: RegisteredProject; created: boolean } {
   const root = path.resolve(params.root);
   const existingByRoot = findRegisteredProjectByRoot(registry.listProjects(), root);
   if (existingByRoot) {
-    const error = new Error(`Project path already registered: ${root}`) as Error & { code?: string; status?: number };
-    error.code = 'MAKE_PROJECT_PATH_CONFLICT';
-    error.status = 409;
-    throw error;
+    // Same folder already registered: reuse it for handoff / re-select flows.
+    // Do not rewrite client.json or project.json identity files.
+    return { project: existingByRoot, created: false };
   }
   const { identity } = syncProjectIdentitySource(root, {
     metadataPath: params.metadataPath,
@@ -310,12 +309,15 @@ function addOrUpdateRegistryProjectByRoot(
     identity.id,
     (candidate) => Boolean(registry.getProject(candidate)),
   );
-  return registry.addProject({
-    id: registryId,
-    name: identity.name,
-    root,
-    metadataPath: params.metadataPath,
-  });
+  return {
+    project: registry.addProject({
+      id: registryId,
+      name: identity.name,
+      root,
+      metadataPath: params.metadataPath,
+    }),
+    created: true,
+  };
 }
 
 function getServerConfigStoreForRequest(options: ManagementApiOptions) {
@@ -1193,6 +1195,7 @@ function handleUnavailableProjectStartupApi(
       resolveProjectContext: () => ({ project }),
       resolveSourceFileFromMetadata,
       findProjectResourceByPath,
+      readProjectConfig,
       getServerConfigStoreForRequest,
       commandExecutor: options.cloudPublishingCommandExecutor,
       sendDisabledCapability,
@@ -1522,6 +1525,7 @@ export async function handleManagementApi(req: IncomingMessage, res: ServerRespo
     resolveSourceFileFromMetadata,
     findProjectResourceByPath,
     getDeclaredResourceWriteDir: getDeclaredResourceWriteDir as any,
+    readProjectConfig,
     getServerConfigStoreForRequest,
     commandExecutor: options.cloudPublishingCommandExecutor,
     sendDisabledCapability,

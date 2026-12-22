@@ -15,7 +15,7 @@ export type AiStrategyTemplatePayload = {
 function normalizeTemplateAssistant(
   value: MakeServerConfig['assistant'] | null | undefined,
 ): MakeServerConfig['assistant'] {
-  const source = value && typeof value === 'object' ? value : {};
+  const source = value && typeof value === 'object' ? value : { webBaseUrl: null, apiBaseUrl: null };
   const webBaseUrl = typeof source.webBaseUrl === 'string' && source.webBaseUrl.trim()
     ? source.webBaseUrl.trim().replace(/\/+$/u, '')
     : null;

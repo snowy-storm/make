@@ -36,7 +36,7 @@ interface MakeClientApiHandlers {
       root: string;
       metadataPath: string;
     },
-  ) => RegisteredProject;
+  ) => { project: RegisteredProject; created: boolean };
   toProjectEntry: (project: RegisteredProject) => RegisteredProject;
 }
 
@@ -72,13 +72,16 @@ export function handleMakeClientProjectApi(
             ...(typeof body?.pollIntervalMs === 'number' ? { pollIntervalMs: body.pollIntervalMs } : {}),
           })
           : null;
-        const project = handlers.addOrUpdateMakeClientRegistryProject({
+        const { project, created } = handlers.addOrUpdateMakeClientRegistryProject({
           id: marker.project.id,
           name: marker.project.name,
           root,
           metadataPath: getProjectMetadataPath(root),
         });
-        if (dev) {
+        // "选择已有项目" / handoff should land on the selected folder.
+        // ensureDev also requires it active. Otherwise keep the previous active project for
+        // silent first-time registrations that let the caller decide when to switch.
+        if (dev || !created || previousActiveProjectId === null) {
           registry.setActiveProject(project.id);
         } else if (previousActiveProjectId) {
           registry.setActiveProject(previousActiveProjectId);
@@ -88,7 +91,7 @@ export function handleMakeClientProjectApi(
           project: handlers.toProjectEntry(project),
           marker,
           ...(dev ? { reused: dev.reused, phase: dev.phase, runtime: dev.runtime } : {}),
-        }, { status: project.createdAt === project.updatedAt ? 201 : 200 });
+        }, { status: created ? 201 : 200 });
       } catch (error: any) {
         const status = Number(error?.status || 400);
         sendJson(res, makeClientErrorPayload(error, { root }), { status });
@@ -136,7 +139,7 @@ export function handleMakeClientProjectApi(
       if (aiStrategyTemplate) {
         writeProjectAiConfig(result.projectRoot, aiStrategyTemplate.payload);
       }
-      const project = handlers.addOrUpdateMakeClientRegistryProject({
+      const { project } = handlers.addOrUpdateMakeClientRegistryProject({
         id: result.marker.project.id,
         name: result.marker.project.name,
         root: result.projectRoot,
@@ -192,7 +195,7 @@ export function handleMakeClientProjectApi(
         serverInfoHomeDir: options.serverInfoHomeDir,
         diagnosticLog: options.diagnosticLog,
       });
-      const project = handlers.addOrUpdateMakeClientRegistryProject({
+      const { project } = handlers.addOrUpdateMakeClientRegistryProject({
         id: result.marker.project.id,
         name: result.marker.project.name,
         root: result.projectRoot,
@@ -247,7 +250,7 @@ export function handleMakeClientProjectApi(
         serverInfoHomeDir: options.serverInfoHomeDir,
         diagnosticLog: options.diagnosticLog,
       });
-      const copiedProject = handlers.addOrUpdateMakeClientRegistryProject({
+      const { project: copiedProject } = handlers.addOrUpdateMakeClientRegistryProject({
         id: result.marker.project.id,
         name: result.marker.project.name,
         root: result.projectRoot,
