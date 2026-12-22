@@ -1,6 +1,6 @@
 # Axhub Make
 
-本仓库是从 [Axhub Make](https://github.com/lintendo/Axhub-Make) 改进而来的个人版本，版本 **0.1.3**。它只用来做自己的个性化设置，不是官方发布。获取这一版请用 GitHub 发布标签 [v0.1.3](https://github.com/snowy-storm/make/releases/tag/v0.1.3)，不要用 `npx @axhub/make@latest`（那是官方包，没有这一版的导入池和后续改动）。
+本仓库是从 [Axhub Make](https://github.com/lintendo/Axhub-Make) 改进而来的个人版本，版本 **0.1.4**。它只用来做自己的个性化设置，不是官方发布。获取这一版请用 GitHub 发布标签 [v0.1.4](https://github.com/snowy-storm/make/releases/tag/v0.1.4)，不要用 `npx @axhub/make@latest`（那是官方包，没有这一版的导入池和后续改动）。
 
 [![License](https://img.shields.io/github/license/lintendo/Axhub-Make)](https://github.com/lintendo/Axhub-Make/blob/main/LICENSE) [![npm version](https://img.shields.io/npm/v/%40axhub%2Fmake)](https://www.npmjs.com/package/@axhub/make) [![npm downloads](https://img.shields.io/npm/dm/%40axhub%2Fmake)](https://www.npmjs.com/package/@axhub/make)
 
@@ -24,10 +24,11 @@
 macOS / Linux：
 
 ```bash
-git clone --branch v0.1.3 --depth 1 https://github.com/snowy-storm/make.git "$HOME/.axhub/runtimes/make-v0.1.3"
-cd "$HOME/.axhub/runtimes/make-v0.1.3"
+git clone --branch v0.1.4 --depth 1 https://github.com/snowy-storm/make.git "$HOME/.axhub/runtimes/make-v0.1.4"
+cd "$HOME/.axhub/runtimes/make-v0.1.4"
 corepack prepare pnpm@10.20.0 --activate
 pnpm install --frozen-lockfile
+pnpm admin:build
 unset AXHUB_MAKE_HOME_DIR
 bash scripts/start-prod-make.sh
 ```
@@ -35,10 +36,11 @@ bash scripts/start-prod-make.sh
 Windows：
 
 ```powershell
-git clone --branch v0.1.3 --depth 1 https://github.com/snowy-storm/make.git "$env:USERPROFILE\.axhub\runtimes\make-v0.1.3"
-Set-Location "$env:USERPROFILE\.axhub\runtimes\make-v0.1.3"
+git clone --branch v0.1.4 --depth 1 https://github.com/snowy-storm/make.git "$env:USERPROFILE\.axhub\runtimes\make-v0.1.4"
+Set-Location "$env:USERPROFILE\.axhub\runtimes\make-v0.1.4"
 corepack prepare pnpm@10.20.0 --activate
 pnpm install --frozen-lockfile
+pnpm admin:build
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/start-prod-make.ps1
 ```
 
